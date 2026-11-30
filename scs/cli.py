@@ -1299,9 +1299,18 @@ def cmd_analyze(args):
                 end_frame = int(end_seconds * fps)
                 print(f"End frame: {end_frame} (timestamp {end_time})", file=sys.stderr)
 
-        # Adjust start_frame if resuming from cache
-        if frame_index > 0:
+        # When resuming from partial cache:
+        # - For section analysis (--start-time specified): resume from max cached frame
+        # - For full analysis (no --start-time): start from 0 to process all frames,
+        #   including those before the section that aren't in cache yet.
+        #   The cache will skip already-processed frames.
+        if frame_index > 0 and start_time is not None:
+            # Section analysis resume: start from max cached frame
             start_frame = max(start_frame, frame_index)
+        elif frame_index > 0 and start_time is None:
+            # Full analysis after section analysis: start from 0
+            # Cache will handle skipping already-processed frames
+            start_frame = 0
 
         if start_frame > 0:
             cap.set(cv2.CAP_PROP_POS_FRAMES, start_frame)
