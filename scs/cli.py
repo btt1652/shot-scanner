@@ -1106,10 +1106,13 @@ def cmd_analyze(args):
 
         # Save annotated frames with results overlay if requested
         if save_frames_dir:
-            # Group results by frame_index
+            # Group ALL results by frame_index (from all batches processed so far)
             results_by_frame = {}
-            for r in out:
-                results_by_frame[r.get("frame_index", 0)] = r
+            for r in all_results:
+                fi = r.get("frame_index", 0)
+                if fi not in results_by_frame:
+                    results_by_frame[fi] = []
+                results_by_frame[fi].append(r)
 
             for fi, ts, b64, vp in batch:
                 ts_formatted = f"{int(ts)//3600:02d}:{int(ts)%3600//60:02d}:{int(ts)%60:02d}"
@@ -1118,10 +1121,9 @@ def cmd_analyze(args):
                     frame_arr = np.frombuffer(img_data, dtype=np.uint8)
                     frame_bgr = cv2.imdecode(frame_arr, cv2.IMREAD_COLOR)
                     if frame_bgr is not None:
-                        frame_results = results_by_frame.get(fi)
-                        if frame_results is not None:
-                            questions_data = [frame_results]
-                            annotated = _draw_result_on_frame(frame_bgr, questions_data)
+                        frame_results = results_by_frame.get(fi, [])
+                        if frame_results:
+                            annotated = _draw_result_on_frame(frame_bgr, frame_results)
                         else:
                             annotated = frame_bgr
                         ann_path = os.path.join(save_frames_dir, f"f{fi}_{ts_formatted}.jpg")
