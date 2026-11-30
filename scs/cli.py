@@ -1488,12 +1488,12 @@ def _print_table(rows, columns=None):
         for r in rows:
             dr = {}
             for c in columns:
-                if c == "timestamp_seconds" and "timestamp_seconds" in r:
-                    dr["timestamp"] = _format_ts(r["timestamp_seconds"])
-                elif c == "start_timestamp" and "start_timestamp" in r:
-                    dr["start"] = _format_ts(r["start_timestamp"])
-                elif c == "end_timestamp" and "end_timestamp" in r:
-                    dr["end"] = _format_ts(r["end_timestamp"])
+                if c == "timestamp_seconds":
+                    dr["timestamp"] = _format_ts(r.get(c, ""))
+                elif c == "start_timestamp":
+                    dr["start"] = _format_ts(r.get(c, ""))
+                elif c == "end_timestamp":
+                    dr["end"] = _format_ts(r.get(c, ""))
                 elif c == "confidence" and r.get("confidence") is None:
                     continue  # skip None confidence
                 elif c == "probabilities_json":
@@ -1505,11 +1505,11 @@ def _print_table(rows, columns=None):
                 elif c == "source_video_path":
                     dr["video"] = os.path.basename(r[c])
                 elif c == "start_timestamp_seconds":
-                    dr["start"] = _format_ts(r[c])
+                    dr["start"] = _format_ts(r.get(c, ""))
                 elif c == "end_timestamp_seconds":
-                    dr["end"] = _format_ts(r[c])
+                    dr["end"] = _format_ts(r.get(c, ""))
                 elif c == "timestamp_seconds":
-                    dr["timestamp"] = _format_ts(r[c])
+                    dr["timestamp"] = _format_ts(r.get(c, ""))
                 else:
                     key = c
                     if key == "question_name":
