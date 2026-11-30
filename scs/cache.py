@@ -109,9 +109,12 @@ class CacheDB:
         if current_version < SCHEMA_VERSION:
             if current_version < 7:
                 # Migration v7: add params_json column to analysis_runs
-                self.conn.execute(
-                    "ALTER TABLE analysis_runs ADD COLUMN params_json TEXT NOT NULL DEFAULT '{}'"
-                )
+                try:
+                    self.conn.execute(
+                        "ALTER TABLE analysis_runs ADD COLUMN params_json TEXT NOT NULL DEFAULT '{}'"
+                    )
+                except sqlite3.OperationalError:
+                    pass  # Column already exists
             self.conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
             self.conn.commit()
 

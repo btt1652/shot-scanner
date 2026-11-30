@@ -31,7 +31,7 @@ frame_sample_rate = 1
 # Target height in pixels for images sent to the model API.
 # Images are scaled down so their height matches this value,
 # maintaining the original aspect ratio (no distortion).
-frame_scale_height = 360
+frame_scale_height = 240
 decision_model = "clef-flash:9b"
 state_template = "frame from an adult video"
 frame_history = 5
