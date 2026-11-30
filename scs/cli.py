@@ -2397,7 +2397,11 @@ def cmd_search(args):
                 q_name = frame_info.get("question_name", "frame")
                 choice = frame_info.get("top_choice", "unknown")
                 ts = frame_info.get("timestamp_seconds") or frame_info.get("start_timestamp") or 0
-                fname = f"{video_name}_f{fi:06d}_{ts:.1f}s_{q_name}_{choice}.jpg"
+                ts_h = int(ts // 3600)
+                ts_m = int(ts % 3600 // 60)
+                ts_s = int(ts % 60)
+                ts_formatted = f"{ts_h:02d}:{ts_m:02d}:{ts_s:02d}"
+                fname = f"{video_name}_f{fi:06d}_{ts_formatted}_{q_name}_{choice}.jpg"
                 out_path = os.path.join(save_frame_dir, fname)
 
                 # Collect all questions for this frame
