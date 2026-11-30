@@ -691,7 +691,7 @@ def _validate_batch_classify(frames_batch, model, state_template, questions, oll
         provider=provider,
         api_key=api_key,
         max_retries=max_retries,
-        max_wait=retry_max_wait,
+        max_wait=max_wait,
         retry_delay=retry_delay,
     )
 
@@ -917,7 +917,7 @@ def cmd_analyze(args):
     openrouter_endpoint = cfg_val("openrouter_endpoint", "openrouter_endpoint")
     openrouter_timeout = cfg_val("openrouter_timeout", "openrouter_timeout")
     max_retries = cfg_val("max_retries", "max_retries") or getattr(args, "max_retries", None) or _DEFAULT_MAX_RETRIES
-    retry_max_wait = cfg_val("retry_max_wait", "retry_max_wait") or getattr(args, "retry_max_wait", None) or _DEFAULT_MAX_WAIT
+    max_wait = cfg_val("retry_max_wait", "retry_max_wait") or getattr(args, "retry_max_wait", None) or _DEFAULT_MAX_WAIT
     retry_delay = cfg_val("retry_delay", "retry_delay") or getattr(args, "retry_delay", None) or 5
 
     if not state_template:
@@ -1055,7 +1055,7 @@ def cmd_analyze(args):
         out, batch_id_counter = _validate_batch_classify(
             batch, model, state_template, questions, timeout, endpoint, batch_id_counter, history_state,
             provider=provider, api_key=api_key,
-            max_retries=max_retries, max_wait=retry_max_wait, retry_delay=retry_delay,
+            max_retries=max_retries, max_wait=max_wait, retry_delay=retry_delay,
         )
         all_results.extend(out)
         total_validated += len(batch)
