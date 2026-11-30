@@ -1564,7 +1564,7 @@ def cmd_query(args):
 
         # Build mapping from run_id to video_path via analysis_runs
         run_to_path = {}
-        for r in cache_db.execute_sql("SELECT ar.id AS run_id, v.video_path FROM analysis_runs ar JOIN videos v ON ar.video_id = v.id"):
+        for r in cache_db.execute_sql("SELECT ar.id AS run_id, v.video_path FROM analysis_runs ar LEFT JOIN videos v ON ar.video_id = v.id"):
             run_to_path[r["run_id"]] = r["video_path"]
 
         # Add source_video_path to each row
@@ -2360,7 +2360,7 @@ def cmd_search(args):
 
         # Build mapping from run_id to video_path via analysis_runs
         run_to_path = {}
-        for r in cache_db.execute_sql("SELECT ar.id AS run_id, v.video_path FROM analysis_runs ar JOIN videos v ON ar.video_id = v.id"):
+        for r in cache_db.execute_sql("SELECT ar.id AS run_id, v.video_path FROM analysis_runs ar LEFT JOIN videos v ON ar.video_id = v.id"):
             run_to_path[r["run_id"]] = r["video_path"]
 
         # Add source_video_path to each row
@@ -2491,7 +2491,7 @@ def cmd_search(args):
     # Shared by both --stitch and --stitch-grid blocks
     from collections import defaultdict
     run_to_path = {}
-    for r in cache_db.execute_sql("SELECT ar.id AS run_id, v.video_path FROM analysis_runs ar JOIN videos v ON ar.video_id = v.id"):
+    for r in cache_db.execute_sql("SELECT ar.id AS run_id, v.video_path FROM analysis_runs ar LEFT JOIN videos v ON ar.video_id = v.id"):
         run_to_path[r["run_id"]] = r["video_path"]
     for row in rows:
         run_id = row.get("run_id")
@@ -2843,7 +2843,7 @@ def cmd_cache(args):
 
         # Get run info
         run = cache_db.conn.execute(
-            "SELECT ar.*, v.video_path FROM analysis_runs ar JOIN videos v ON ar.video_id = v.id WHERE ar.id = ?",
+            "SELECT ar.*, v.video_path FROM analysis_runs ar LEFT JOIN videos v ON ar.video_id = v.id WHERE ar.id = ?",
             (run_id,)
         ).fetchone()
         if run is None:
@@ -3709,7 +3709,7 @@ def cmd_isearch(args):
     # Shared by --save-frame, --stitch, and --stitch-grid blocks
     from collections import defaultdict
     run_to_path = {}
-    for r in cache_db.execute_sql("SELECT ar.id AS run_id, v.video_path FROM analysis_runs ar JOIN videos v ON ar.video_id = v.id"):
+    for r in cache_db.execute_sql("SELECT ar.id AS run_id, v.video_path FROM analysis_runs ar LEFT JOIN videos v ON ar.video_id = v.id"):
         run_to_path[r["run_id"]] = r["video_path"]
     for row in rows:
         run_id = row.get("run_id")
