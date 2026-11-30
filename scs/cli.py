@@ -966,9 +966,14 @@ def _is_frame_cached(cache, video_path, frame_index, params_hash):
 def cmd_analyze(args):
     """Classify video frames using an Ollama or OpenRouter decision model."""
     cfg = load_config()
+    quiet = getattr(args, "quiet", False)
 
     def cfg_val(key, cli_arg):
         return get_config_value(cfg, key, getattr(args, cli_arg, None))
+
+    def _log(msg):
+        if not quiet:
+            print(msg, file=sys.stderr)
 
     # Read config values (removed: top_k, global_k, json_output, decision_model_floor, merge_range, top_choice)
     frame_sample_rate = cfg_val("frame_sample_rate", "frame_sample_rate")
@@ -1369,7 +1374,7 @@ def cmd_analyze(args):
                     total_extracted += 1
                     skip_frame = False
                     ts_formatted = f"{int(ts)//3600:02d}:{int(ts)%3600//60:02d}:{int(ts)%60:02d}"
-                    print(f"add {ts_formatted} to request [{ts_formatted}]", file=sys.stderr)
+                    _log(f"add {ts_formatted} to request [{ts_formatted}]")
                 else:
                     diff = cv2.absdiff(batch_ref_gray, small_gray)
                     mean_diff = float(np.mean(diff))
@@ -1380,24 +1385,24 @@ def cmd_analyze(args):
 
                     if similarity >= still_frame_threshold:
                         skip_frame = True
-                        print(f"sim check {ts_cur_formatted} <-> {ts_ref_formatted} sim={similarity:.2f} (still frame, skipped)", file=sys.stderr)
+                        _log(f"sim check {ts_cur_formatted} <-> {ts_ref_formatted} sim={similarity:.2f} (still frame, skipped)")
                         total_extracted += 1
                         total_skipped += 1
                         # Track still frame in history for context
                         video_history.append((ts, frame_index, None, True))
                     elif similarity >= same_scene_threshold and len(batch) < max_batch_size:
-                        print(f"sim check {ts_cur_formatted} <-> {ts_ref_formatted} sim={similarity:.2f} (same scene)", file=sys.stderr)
+                        _log(f"sim check {ts_cur_formatted} <-> {ts_ref_formatted} sim={similarity:.2f} (same scene)")
                         batch.append((frame_index, ts, b64, vp))
                         total_extracted += 1
                         batch_ts = ", ".join(f"{int(t)//3600:02d}:{int(t)%3600//60:02d}:{int(t)%60:02d}" for _, t, _, _ in batch)
-                        print(f"add {ts_cur_formatted} to request [{batch_ts}]", file=sys.stderr)
+                        _log(f"add {ts_cur_formatted} to request [{batch_ts}]")
                         if len(batch) >= max_batch_size:
                             _flush_batch()
                             batch_ref_gray = None
                             batch_ref_ts = None
                         skip_frame = False
                     else:
-                        print(f"sim check {ts_cur_formatted} <-> {ts_ref_formatted} sim={similarity:.2f} (new scene)", file=sys.stderr)
+                        _log(f"sim check {ts_cur_formatted} <-> {ts_ref_formatted} sim={similarity:.2f} (new scene)")
                         _flush_batch()
                         batch = [(frame_index, ts, b64, vp)]
                         batch_ref_gray = small_gray
@@ -3747,8 +3752,12 @@ def cmd_isearch(args):
                 video_name = os.path.splitext(os.path.basename(video_path))[0]
                 q_name = frame_info.get("question_name", "frame")
                 choice = frame_info.get("top_choice", "unknown")
-                ts = frame_info.get("timestamp_seconds") or frame_info.get("start_timestamp") or 0
-                fname = f"{video_name}_f{fi:06d}_{ts:.1f}s_{q_name}_{choice}.{fmt}"
+                ts = cap.get(cv2.CAP_PROP_POS_MSEC) / 1000.0
+                ts_h = int(ts // 3600)
+                ts_m = int(ts % 3600 // 60)
+                ts_s = int(ts % 60)
+                ts_formatted = f"{ts_h:02d}:{ts_m:02d}:{ts_s:02d}"
+                fname = f"{video_name}_f{fi:06d}_{ts_formatted}_{q_name}_{choice}.{fmt}"
                 out_path = os.path.join(args.save_frame, fname)
 
                 # Collect all questions for this frame
@@ -3885,6 +3894,7 @@ def main():
     p_classify.add_argument("--retry-max-wait", type=int, default=None, help="Max wait seconds per retry (caps delay). Default from config.toml: retry_max_wait = 30.")
     p_classify.add_argument("--retry-delay", type=int, default=None, help="Base delay in seconds between retries. Default from config.toml: retry_delay = 5.")
     p_classify.add_argument("--save-frames", "-sf", type=str, default=None, metavar="DIR", help="Directory to save the prepared JPEG frames that are sent to the API. Useful for debugging response discrepancies.")
+    p_classify.add_argument("--quiet", "-q", action="store_true", help="Suppress per-frame log output")
 
     p_classify.set_defaults(func=cmd_analyze)
 
