@@ -1059,6 +1059,7 @@ def cmd_analyze(args):
         if not batch:
             return
         # Save prepared frames for debugging if requested
+        # Save raw frames first (before API call)
         if save_frames_dir:
             for fi, ts, b64, vp in batch:
                 ts_formatted = f"{int(ts)//3600:02d}:{int(ts)%3600//60:02d}:{int(ts)%60:02d}"
@@ -1072,7 +1073,7 @@ def cmd_analyze(args):
 
         # Build history context from previous processed frames
         history_state = _format_history_context()
-        
+
         out, batch_id_counter = _validate_batch_classify(
             batch, model, state_template, questions, timeout, endpoint, batch_id_counter, history_state,
             provider=provider, api_key=api_key,
@@ -1080,7 +1081,36 @@ def cmd_analyze(args):
         )
         all_results.extend(out)
         total_validated += len(batch)
-        
+
+        # Save annotated frames with results if requested
+        if save_frames_dir:
+            # Group results by frame_index
+            results_by_frame = {}
+            for r in out:
+                results_by_frame[r.get("frame_index", 0)] = r
+
+            for fi, ts, b64, vp in batch:
+                ts_formatted = f"{int(ts)//3600:02d}:{int(ts)%3600//60:02d}:{int(ts)%60:02d}"
+                # Save annotated frame with results overlay
+                try:
+                    img_data = base64.b64decode(b64)
+                    frame_arr = np.frombuffer(img_data, dtype=np.uint8)
+                    frame_bgr = cv2.imdecode(frame_arr, cv2.IMREAD_COLOR)
+                    if frame_bgr is not None:
+                        # Get results for this frame
+                        frame_results = results_by_frame.get(fi)
+                        if frame_results is not None:
+                            questions_data = [frame_results]
+                            annotated = _draw_result_on_frame(frame_bgr, questions_data)
+                            ann_path = os.path.join(save_frames_dir, f"f{fi}_{ts_formatted}_result.jpg")
+                            cv2.imwrite(ann_path, annotated)
+                        else:
+                            # No results for this frame, save raw
+                            raw_path = os.path.join(save_frames_dir, f"f{fi}_{ts_formatted}.jpg")
+                            cv2.imwrite(raw_path, frame_bgr)
+                except Exception as e:
+                    print(f"Warning: Failed to save annotated frame {fi}: {e}", file=sys.stderr)
+
         # Add this batch's results to history tracking
         # Group output rows by frame_index first
         from collections import defaultdict as dd
