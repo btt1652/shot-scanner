@@ -9,7 +9,7 @@ A lightweight CLI that analyzes video frames using a decision model as the sole 
 | `scs analyze <video>` | Analyze video frames using a decision model (Ollama or OpenRouter) |
 | `scs query "<sql>" [--cache CACHE] [--save-frame DIR]` | Query the cache or extract matching frames |
 | `scs search <video> [--list] [--top N] [--top-per-video N] [--merge-threshold SEC|-mt] [--model MODEL] [--run-id RUN_ID] [--save-frame DIR] [--stitch [PATH]] [--stitch-grid] [--stitch-grid-output PATH] [--json|-j] [--cache PATH|-c]` | Human-friendly search with named-argument flags; `--stitch-grid` creates a 2x2 grid from search results |
-| `scs cache <cmd>` | Cache management: list, delete, prune, clear, clean |
+| `scs cache <cmd>` | Cache management: list, show, delete, prune, clear, clean |
 
 ## Provider: Ollama vs OpenRouter
 
@@ -543,6 +543,10 @@ For managing the SQLite cache directly.
 ```bash
 # List all cached videos with answer counts
 scs cache list
+
+# Show details of a specific run (including params, questions, answer summary)
+scs cache show 7
+scs cache show --run-id 7
 
 # Limit results
 scs cache list --limit 10

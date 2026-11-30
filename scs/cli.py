@@ -2627,6 +2627,68 @@ def cmd_cache(args):
         cache_db.close()
         sys.exit(0)
 
+    elif args.cache_cmd == "show":
+        run_id = args.run_id
+        # Also accept run_id as positional argument (video_path slot)
+        if run_id is None and args.video_path is not None:
+            try:
+                run_id = int(args.video_path)
+            except ValueError:
+                pass
+        if run_id is None:
+            print("Error: run_id required for cache show. Usage: scs cache show <run_id>", file=sys.stderr)
+            cache_db.close()
+            sys.exit(1)
+
+        # Get run info
+        run = cache_db.conn.execute(
+            "SELECT ar.*, v.video_path FROM analysis_runs ar JOIN videos v ON ar.video_id = v.id WHERE ar.id = ?",
+            (run_id,)
+        ).fetchone()
+        if run is None:
+            print(f"Error: no run found with id {run_id}", file=sys.stderr)
+            cache_db.close()
+            sys.exit(1)
+
+        # Get questions
+        questions = json.loads(run["questions_json"]) if run["questions_json"] else []
+
+        # Get params
+        params = json.loads(run["params_json"]) if run["params_json"] else {}
+
+        # Get answers
+        answers = cache_db.get_answers(run_id)
+
+        # Print run details
+        print(f"Run ID: {run['id']}", file=sys.stderr)
+        print(f"Video: {run['video_path']}", file=sys.stderr)
+        print(f"Model: {run['model']}", file=sys.stderr)
+        print(f"Status: {run.get('cache_status', 'unknown')}", file=sys.stderr)
+        print(f"Created: {run['created_at']}", file=sys.stderr)
+        print(f"Params hash: {run['params_hash']}", file=sys.stderr)
+        print(f"Params: {json.dumps(params, indent=2)}", file=sys.stderr)
+        print(f"Questions: {len(questions)}", file=sys.stderr)
+        for q in questions:
+            print(f"  - {q['name']}: {q.get('instructions', '')[:80]}", file=sys.stderr)
+        print(f"Answer rows: {len(answers)}", file=sys.stderr)
+        if answers:
+            print(f"First answer: frame_index={answers[0]['frame_index']}, timestamp={answers[0]['timestamp_seconds']:.1f}s", file=sys.stderr)
+            print(f"Last answer: frame_index={answers[-1]['frame_index']}, timestamp={answers[-1]['timestamp_seconds']:.1f}s", file=sys.stderr)
+            # Show sample of answers per question
+            from collections import defaultdict as dd
+            q_counts = dd(int)
+            q_tops = {}
+            for a in answers:
+                q_counts[a['question_name']] += 1
+                if a['question_name'] not in q_tops or a['top_probability'] > q_tops[a['question_name']][1]:
+                    q_tops[a['question_name']] = (a['top_choice'], a['top_probability'])
+            for qname in sorted(q_counts.keys()):
+                top_choice, top_prob = q_tops.get(qname, ('N/A', 0))
+                print(f"  {qname}: {q_counts[qname]} answers, top={top_choice} ({top_prob:.0%})", file=sys.stderr)
+
+        cache_db.close()
+        sys.exit(0)
+
     elif args.cache_cmd == "delete":
         if args.video_path:
             # Accept either run_id (integer) or video path (string)
@@ -3735,9 +3797,10 @@ def main():
     # ---- cache ----
     p_cache = sub.add_parser("cache", help="Cache management: list, delete, prune, clean")
     p_cache.add_argument("--cache", type=str, default=None, help="Path to SQLite cache file (default: ./.cache.db)")
-    p_cache.add_argument("cache_cmd", choices=["list", "delete", "prune", "clear", "clean"], help="Cache command")
-    p_cache.add_argument("video_path", nargs="?", help="Video path (for delete)")
+    p_cache.add_argument("cache_cmd", choices=["list", "show", "delete", "prune", "clear", "clean"], help="Cache command")
+    p_cache.add_argument("video_path", nargs="?", help="Video path (for delete) or run_id (for show)")
     p_cache.add_argument("--video", type=str, default=None, help="Video path to filter list (matches by path or content hash)")
+    p_cache.add_argument("--run-id", type=int, default=None, help="Run ID to show details for (used with 'show' command)")
     p_cache.add_argument("--limit", type=int, default=1000, help="Limit for list (default: 1000)")
     p_cache.add_argument("--days", type=int, default=30, help="Days threshold for prune (default: 30)")
     p_cache.add_argument("--yes", action="store_true", help="Confirm clear")
