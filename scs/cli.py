@@ -936,6 +936,31 @@ def _send_decision_request(endpoint, payload, timeout, provider, api_key=""):
     )
 
 
+def _is_frame_cached(cache, video_path, frame_index, params_hash):
+    """Check if a frame already has a cached result."""
+    if not cache:
+        return False
+    try:
+        cache_db = CacheDB(cache)
+        video = cache_db.get_video(video_path)
+        if video is None:
+            cache_db.close()
+            return False
+        run = cache_db.get_run(video["id"], params_hash)
+        if run is None:
+            cache_db.close()
+            return False
+        cur = cache_db.conn.execute(
+            "SELECT COUNT(*) FROM frame_answers WHERE run_id = ? AND frame_index = ?",
+            (run["id"], frame_index)
+        )
+        count = cur.fetchone()[0]
+        cache_db.close()
+        return count > 0
+    except Exception:
+        return False
+
+
 def cmd_analyze(args):
     """Classify video frames using an Ollama or OpenRouter decision model."""
     cfg = load_config()
@@ -1299,23 +1324,17 @@ def cmd_analyze(args):
                 end_frame = int(end_seconds * fps)
                 print(f"End frame: {end_frame} (timestamp {end_time})", file=sys.stderr)
 
-        # When resuming from partial cache:
-        # - For section analysis (--start-time specified): resume from max cached frame
-        # - For full analysis (no --start-time): start from 0 to process all frames,
-        #   including those before the section that aren't in cache yet.
-        #   The cache will skip already-processed frames.
-        if frame_index > 0 and start_time is not None:
-            # Section analysis resume: start from max cached frame
-            start_frame = max(start_frame, frame_index)
-        elif frame_index > 0 and start_time is None:
-            # Full analysis after section analysis: start from 0
-            # Cache will handle skipping already-processed frames
-            start_frame = 0
-
-        if start_frame > 0:
+        # For full analysis (no --start-time): always start from frame 0.
+        # Already-processed frames will be skipped via cache lookup.
+        # For section analysis (--start-time specified): seek to start_frame.
+        if start_time is not None and start_frame > 0:
             cap.set(cv2.CAP_PROP_POS_FRAMES, start_frame)
             frame_index = start_frame
             print(f"Resuming from frame_index={start_frame}", file=sys.stderr)
+        elif frame_index > 0 and start_time is None:
+            # Full analysis after partial analysis: start from 0
+            # Cache will skip already-processed frames
+            print(f"Full analysis: starting from frame 0, will skip cached frames", file=sys.stderr)
 
         total_skipped = 0  # still frames skipped
 
@@ -1329,6 +1348,11 @@ def cmd_analyze(args):
                 break
 
             if frame_index % stride == 0:
+                # Skip frame if already in cache
+                if cache and _is_frame_cached(cache, vp, frame_index, params_hash):
+                    frame_index += 1
+                    continue
+
                 small_bgr = _scaled_bgr(frame_bgr)
                 small_gray = cv2.cvtColor(small_bgr, cv2.COLOR_BGR2GRAY)
                 b64 = _b64_from_bgr(frame_bgr)

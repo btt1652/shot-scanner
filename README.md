@@ -56,6 +56,10 @@ scs analyze video.mp4
 scs analyze video.mp4 --start-time 00:01:30 --end-time 00:05:00
 scs analyze video.mp4 -st 00:01:30 -et 00:05:00
 
+# Full analyze after a partial analyze: starts from frame 0,
+# skips already-cached frames automatically
+scs analyze video.mp4
+
 # Or via CLI flags (overrides config)
 scs analyze video.mp4 \
   --provider openrouter \
