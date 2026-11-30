@@ -2647,7 +2647,6 @@ def cmd_search(args):
                     "top_choice": r.get("top_choice", ""),
                     "top_probability": round(r.get("top_probability", 0), 6),
                     "confidence": round(r.get("confidence", 0), 6) if r.get("confidence") is not None else None,
-                    "frame_indices": r.get("frame_indices", []),
                 }
                 if r.get("video_id"):
                     entries["video_id"] = r["video_id"]
@@ -3790,7 +3789,6 @@ def cmd_isearch(args):
                     "top_choice": r.get("top_choice", ""),
                     "top_probability": round(r.get("top_probability", 0), 6),
                     "confidence": round(r.get("confidence", 0), 6) if r.get("confidence") is not None else None,
-                    "frame_indices": r.get("frame_indices", []),
                 }
                 if r.get("video_id"):
                     entries["video_id"] = r["video_id"]
