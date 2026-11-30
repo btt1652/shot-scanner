@@ -742,7 +742,16 @@ def _validate_batch_classify(frames_batch, model, state_template, questions, oll
                 "probabilities_json": json.dumps(probs, sort_keys=True, ensure_ascii=False),
                 "raw_response": json.dumps(q_ans, ensure_ascii=False) if isinstance(q_ans, dict) else None,
             })
-    print(f"{_COLORS.get("yellow")}response [{ts_list}] batch_id={batch_id} questions={[q['name'] for q in questions]}{_COLORS.get("reset")}", file=sys.stderr)
+    # Brief result summary
+    result_parts = []
+    for q in questions:
+        qname = q["name"]
+        q_rows = [r for r in answer_rows if r["question_name"] == qname]
+        if q_rows:
+            top = q_rows[0]
+            conf_str = f", conf:{top['confidence']:.0%}" if top.get("confidence") is not None else ""
+            result_parts.append(f"{qname}={top['top_choice']} ({top['top_probability']:.0%}{conf_str})")
+    print(f"{_COLORS.get("yellow")}response [{ts_list}] batch_id={batch_id} {'; '.join(result_parts)}{_COLORS.get("reset")}", file=sys.stderr)
     return answer_rows, batch_id
 def _resolve_video_paths(inputs, recursive=False, extensions=None):
     """Resolve a list of inputs (files, directories, glob patterns) into concrete video file paths."""
