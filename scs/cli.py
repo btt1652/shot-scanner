@@ -1203,8 +1203,8 @@ def cmd_analyze(args):
             continue
 
         print(f"Processing video: {vp}", file=sys.stderr)
-        prev_small_gray = None
-        prev_ts = None
+        batch_ref_gray = None
+        batch_ref_ts = None
 
         if frame_index > 0:
             cap.set(cv2.CAP_PROP_POS_FRAMES, frame_index)
@@ -1234,46 +1234,49 @@ def cmd_analyze(args):
                 ts = frame_index / fps
                 skip_frame = True
 
-                if prev_small_gray is not None:
-                    diff = cv2.absdiff(prev_small_gray, small_gray)
+                if batch_ref_gray is None:
+                    # First frame of a new batch — set as reference
+                    batch_ref_gray = small_gray
+                    batch_ref_ts = ts
+                    batch = [(frame_index, ts, b64, vp)]
+                    total_extracted += 1
+                    skip_frame = False
+                    ts_formatted = f"{int(ts)//3600:02d}:{int(ts)%3600//60:02d}:{int(ts)%60:02d}"
+                    print(f"add {ts_formatted} to request [{ts_formatted}]", file=sys.stderr)
+                else:
+                    diff = cv2.absdiff(batch_ref_gray, small_gray)
                     mean_diff = float(np.mean(diff))
                     similarity = 1.0 - (mean_diff / 255.0)
 
-                    ts_prev_formatted = f"{int(prev_ts)//3600:02d}:{int(prev_ts)%3600//60:02d}:{int(prev_ts)%60:02d}"
+                    ts_ref_formatted = f"{int(batch_ref_ts)//3600:02d}:{int(batch_ref_ts)%3600//60:02d}:{int(batch_ref_ts)%60:02d}"
                     ts_cur_formatted = f"{int(ts)//3600:02d}:{int(ts)%3600//60:02d}:{int(ts)%60:02d}"
 
                     if similarity >= still_frame_threshold:
                         skip_frame = True
-                        print(f"sim check {ts_cur_formatted} <-> {ts_prev_formatted} sim={similarity:.2f} (still frame, skipped)", file=sys.stderr)
+                        print(f"sim check {ts_cur_formatted} <-> {ts_ref_formatted} sim={similarity:.2f} (still frame, skipped)", file=sys.stderr)
                         total_extracted += 1
                         total_skipped += 1
                         # Track still frame in history for context
                         video_history.append((ts, frame_index, None, True))
                     elif similarity >= same_scene_threshold and len(batch) < max_batch_size:
-                        print(f"sim check {ts_cur_formatted} <-> {ts_prev_formatted} sim={similarity:.2f} (same scene)", file=sys.stderr)
+                        print(f"sim check {ts_cur_formatted} <-> {ts_ref_formatted} sim={similarity:.2f} (same scene)", file=sys.stderr)
                         batch.append((frame_index, ts, b64, vp))
                         total_extracted += 1
                         batch_ts = ", ".join(f"{int(t)//3600:02d}:{int(t)%3600//60:02d}:{int(t)%60:02d}" for _, t, _, _ in batch)
                         print(f"add {ts_cur_formatted} to request [{batch_ts}]", file=sys.stderr)
                         if len(batch) >= max_batch_size:
                             _flush_batch()
+                            batch_ref_gray = None
+                            batch_ref_ts = None
                         skip_frame = False
                     else:
-                        print(f"sim check {ts_cur_formatted} <-> {ts_prev_formatted} sim={similarity:.2f} (new scene)", file=sys.stderr)
+                        print(f"sim check {ts_cur_formatted} <-> {ts_ref_formatted} sim={similarity:.2f} (new scene)", file=sys.stderr)
                         _flush_batch()
                         batch = [(frame_index, ts, b64, vp)]
+                        batch_ref_gray = small_gray
+                        batch_ref_ts = ts
                         total_extracted += 1
                         skip_frame = False
-                else:
-                    batch = [(frame_index, ts, b64, vp)]
-                    total_extracted += 1
-                    skip_frame = False
-                    ts_formatted = f"{int(ts)//3600:02d}:{int(ts)%3600//60:02d}:{int(ts)%60:02d}"
-                    print(f"add {ts_formatted} to request [{ts_formatted}]", file=sys.stderr)
-
-                if not skip_frame:
-                    prev_small_gray = small_gray
-                    prev_ts = ts
 
                 if total_extracted % 10 == 0:
                     print(f"{_COLORS.get("green")}{vp} (sampled={total_extracted}/{total_sampled}, skipped={total_skipped}, validated={total_validated}){_COLORS.get("reset")}", file=sys.stderr)
