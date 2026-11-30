@@ -2290,6 +2290,17 @@ def cmd_search(args):
         print(f"{_sql_with_params(query_sql, params)}\n", file=sys.stderr)
         rows = cache_db.execute_sql(query_sql, params)
 
+        # Build mapping from run_id to video_path via analysis_runs
+        run_to_path = {}
+        for r in cache_db.execute_sql("SELECT ar.id AS run_id, v.video_path FROM analysis_runs ar LEFT JOIN videos v ON ar.video_id = v.id"):
+            run_to_path[r["run_id"]] = r["video_path"]
+
+        # Add source_video_path to each row
+        for row in rows:
+            run_id = row.get("run_id")
+            if run_id and run_id in run_to_path:
+                row["source_video_path"] = run_to_path[run_id]
+
         # Merge all adjacent rows by timestamp proximity regardless of score
         results = _merge_frame_rows_into_ranges(rows, merge_threshold)
 
