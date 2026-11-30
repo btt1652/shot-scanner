@@ -1508,7 +1508,11 @@ def _print_table(rows, columns=None):
                     continue
                 elif c == "source_video_path":
                     vp = r.get(c)
-                    dr["video"] = os.path.basename(vp) if vp else ""
+                    if vp:
+                        dr["video"] = os.path.basename(vp)
+                    else:
+                        vid = r.get("video_id")
+                        dr["video"] = f"vid:{vid}" if vid else ""
                 elif c == "video_path":
                     dr["video"] = os.path.basename(r.get(c, ""))
                 elif c == "start_timestamp_seconds":
@@ -2734,7 +2738,7 @@ def cmd_search(args):
             display_cols = ["run_id", "source_video_path", "timestamp_seconds", "frame_index"]
             # Use start/end timestamps for merged ranges
             if rows and "start_timestamp" in rows[0]:
-                display_cols = ["run_id", "source_video_path", "start_timestamp", "end_timestamp", "frame_count"]
+                display_cols = ["run_id", "source_video_path", "start_timestamp", "end_timestamp"]
             _print_table(rows, columns=display_cols)
         else:
             print("(no rows)")
@@ -3881,7 +3885,7 @@ def cmd_isearch(args):
             display_cols = ["run_id", "source_video_path", "timestamp_seconds", "frame_index"]
             # Use start/end timestamps for merged ranges
             if rows and "start_timestamp" in rows[0]:
-                display_cols = ["run_id", "source_video_path", "start_timestamp", "end_timestamp", "frame_count"]
+                display_cols = ["run_id", "source_video_path", "start_timestamp", "end_timestamp"]
             _print_table(rows, columns=display_cols)
         else:
             print("(no rows)")
