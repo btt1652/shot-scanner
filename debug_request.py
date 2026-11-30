@@ -223,7 +223,7 @@ def main():
                 print(f"Warning: Cannot read frame {fi}", file=sys.stderr)
                 continue
 
-            ts = fi / fps
+            ts = cap.get(cv2.CAP_PROP_POS_MSEC) / 1000.0
             b64 = _b64_from_bgr(frame_bgr, target_height)
             frames_to_send.append((fi, ts, b64, video_path))
 
@@ -253,7 +253,7 @@ def main():
                 print(f"Warning: Cannot read frame {fi}", file=sys.stderr)
                 continue
 
-            ts = fi / fps
+            ts = cap.get(cv2.CAP_PROP_POS_MSEC) / 1000.0
             b64 = _b64_from_bgr(frame_bgr, target_height)
             frames_to_send.append((fi, ts, b64, video_path))
 
@@ -293,8 +293,8 @@ def main():
                 break
 
             if frame_index % stride == 0:
+                ts = cap.get(cv2.CAP_PROP_POS_MSEC) / 1000.0
                 b64 = _b64_from_bgr(frame_bgr, target_height)
-                ts = frame_index / fps
                 frames_to_send.append((frame_index, ts, b64, video_path))
 
                 if args.save_frames:

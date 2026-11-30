@@ -1358,7 +1358,7 @@ def cmd_analyze(args):
                 small_bgr = _scaled_bgr(frame_bgr)
                 small_gray = cv2.cvtColor(small_bgr, cv2.COLOR_BGR2GRAY)
                 b64 = _b64_from_bgr(frame_bgr)
-                ts = frame_index / fps
+                ts = cap.get(cv2.CAP_PROP_POS_MSEC) / 1000.0
                 skip_frame = True
 
                 if batch_ref_gray is None:
@@ -1600,8 +1600,12 @@ def cmd_query(args):
                 video_name = os.path.splitext(os.path.basename(video_path))[0]
                 q_name = frame_info.get("question_name", "frame")
                 choice = frame_info.get("top_choice", "unknown")
-                ts = frame_info.get("timestamp_seconds", 0)
-                fname = f"{video_name}_f{fi:06d}_{ts:.1f}s_{q_name}_{choice}.{fmt}"
+                ts = cap.get(cv2.CAP_PROP_POS_MSEC) / 1000.0
+                ts_h = int(ts // 3600)
+                ts_m = int(ts % 3600 // 60)
+                ts_s = int(ts % 60)
+                ts_formatted = f"{ts_h:02d}:{ts_m:02d}:{ts_s:02d}"
+                fname = f"{video_name}_f{fi:06d}_{ts_formatted}_{q_name}_{choice}.{fmt}"
                 out_path = os.path.join(save_frame_dir, fname)
 
                 # Collect all questions for this frame
@@ -2396,7 +2400,7 @@ def cmd_search(args):
                 video_name = os.path.splitext(os.path.basename(video_path))[0]
                 q_name = frame_info.get("question_name", "frame")
                 choice = frame_info.get("top_choice", "unknown")
-                ts = frame_info.get("timestamp_seconds") or frame_info.get("start_timestamp") or 0
+                ts = cap.get(cv2.CAP_PROP_POS_MSEC) / 1000.0
                 ts_h = int(ts // 3600)
                 ts_m = int(ts % 3600 // 60)
                 ts_s = int(ts % 60)
