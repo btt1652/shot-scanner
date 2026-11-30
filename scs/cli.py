@@ -102,9 +102,11 @@ def _retry_on_transient_error(func, *args, max_retries=5, max_wait=30, retry_del
                     delay = retry_after if retry_after and retry_after > 0 else retry_delay
                     print(f"Rate limited ({e.code}). Retrying in {delay}s ({attempt + 1}/{max_retries})...", file=sys.stderr)
                 elif e.code == 408:
-                    print(f"Request timeout ({e.code}). Retrying in {retry_delay}s ({attempt + 1}/{max_retries})...", file=sys.stderr)
+                    delay = retry_delay
+                    print(f"Request timeout ({e.code}). Retrying in {delay}s ({attempt + 1}/{max_retries})...", file=sys.stderr)
                 elif e.code >= 500:
-                    print(f"Server error ({e.code}). Retrying in {retry_delay}s ({attempt + 1}/{max_retries})...", file=sys.stderr)
+                    delay = retry_delay
+                    print(f"Server error ({e.code}). Retrying in {delay}s ({attempt + 1}/{max_retries})...", file=sys.stderr)
             else:
                 # Non-retryable error
                 label = "OpenRouter" if provider == "openrouter" else "Ollama"
