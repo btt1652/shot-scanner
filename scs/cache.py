@@ -396,7 +396,7 @@ class CacheDB:
         self,
         video_path: str,
         decision_model_floor: float,
-        **params,  # sample_rate, frame_scale, state, instructions, model, etc.
+        **params,  # sample_rate, frame_scale_height, state, instructions, model, etc.
     ) -> Optional[Tuple[List[Dict], Dict]]:
         """Try to load cached results for a video + params.
 

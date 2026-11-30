@@ -16,6 +16,7 @@ import os
 import signal
 import sys
 import tempfile
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -27,6 +28,15 @@ from .config import load_config, get_config_value, get_questions
 from .cache import CacheDB, _content_hash, _params_hash
 
 DEFAULT_VIDEO_EXTENSIONS = [".mp4", ".avi", ".mov", ".mkv", ".webm", ".flv", ".wmv"]
+
+# Image scaling configuration.
+# Images are scaled down so their height matches frame_scale_height pixels,
+# maintaining the original aspect ratio. This avoids distortion.
+_DEFAULT_FRAME_SCALE_HEIGHT = 360
+
+# Retry configuration defaults
+_DEFAULT_MAX_RETRIES = 5
+_DEFAULT_MAX_WAIT = 30
 
 # Per-model limits for images per request (OpenRouter Decisions API).
 # Ollama is limited to 4; OpenRouter limits vary by model.
@@ -51,6 +61,82 @@ _BUILTIN_MODEL_LIMITS = {
     "baseten/groundhog-1": 16,
     "baseten/bison-1": 16,
 }
+
+
+def _retry_on_transient_error(func, *args, max_retries=5, max_wait=30, retry_delay=5, provider=None, api_key=None, **kwargs):
+    """Retry a function call on transient HTTP errors or network issues.
+
+    Retries on:
+      - HTTP 408 (request timeout)
+      - HTTP 429 (rate limit)
+      - HTTP 5xx (server errors)
+      - URLError (network issues)
+
+    Retries up to max_retries times, waiting up to max_wait seconds per retry.
+    Respects Retry-After header on 429 responses.
+    On non-retryable errors (401, 404, etc.) or exhausted retries, exits.
+
+    Returns the result of func() on success.
+    """
+    for attempt in range(max_retries + 1):
+        try:
+            return func(*args, **kwargs)
+        except urllib.error.HTTPError as e:
+            body = "(unable to read error body)"
+            try:
+                body = e.read().decode("utf-8", errors="replace")
+            except Exception:
+                pass
+
+            # Determine if this error should be retried
+            # Retry on: 408 (timeout), 429 (rate limit), 5xx (server errors)
+            should_retry = e.code in (408, 429) or e.code >= 500
+
+            if should_retry:
+                if e.code == 429:
+                    retry_after = None
+                    try:
+                        retry_after = int(e.headers.get("Retry-After", 0))
+                    except (ValueError, TypeError):
+                        pass
+                    delay = retry_after if retry_after and retry_after > 0 else retry_delay
+                    print(f"Rate limited ({e.code}). Retrying in {delay}s ({attempt + 1}/{max_retries})...", file=sys.stderr)
+                elif e.code == 408:
+                    print(f"Request timeout ({e.code}). Retrying in {retry_delay}s ({attempt + 1}/{max_retries})...", file=sys.stderr)
+                elif e.code >= 500:
+                    print(f"Server error ({e.code}). Retrying in {retry_delay}s ({attempt + 1}/{max_retries})...", file=sys.stderr)
+            else:
+                # Non-retryable error
+                label = "OpenRouter" if provider == "openrouter" else "Ollama"
+                if e.code == 401 and not api_key:
+                    print(f"{label} request failed (401 Unauthorized): no API key set.", file=sys.stderr)
+                elif e.code == 404:
+                    print(f"{label} request failed (404 Not Found): {body}", file=sys.stderr)
+                else:
+                    print(f"{label} request failed ({e.code}): {body}", file=sys.stderr)
+                print("Check your provider settings and model name, then try again.", file=sys.stderr)
+                sys.exit(1)
+
+            if attempt < max_retries:
+                time.sleep(min(delay, max_wait))
+            else:
+                print(f"Max retries ({max_retries}) exceeded. Last error: {e.code} {body}", file=sys.stderr)
+                sys.exit(1)
+
+        except urllib.error.URLError as e:
+            print(f"Network error: {e}. Retrying in {retry_delay}s ({attempt + 1}/{max_retries})...", file=sys.stderr)
+            if attempt < max_retries:
+                time.sleep(min(retry_delay, max_wait))
+            else:
+                print(f"Max retries ({max_retries}) exceeded. Last error: {e}", file=sys.stderr)
+                sys.exit(1)
+
+        except Exception as e:
+            print(f"Request error: {e}", file=sys.stderr)
+            sys.exit(1)
+
+    print(f"Request failed after all retries.", file=sys.stderr)
+    sys.exit(1)
 
 
 def _draw_result_on_frame(frame, questions_data):
@@ -265,11 +351,11 @@ _COLORS = {
     "bold": "\033[1m",
 }
 
-def _cache_params(sample_rate, frame_scale, state, questions_json, model, same_scene_threshold=None, still_frame_threshold=None):
+def _cache_params(sample_rate, frame_scale_height, state, questions_json, model, same_scene_threshold=None, still_frame_threshold=None):
     """Build the parameter dict used for the cache key."""
     params = {
         "sample_rate": sample_rate,
-        "frame_scale": frame_scale,
+        "frame_scale_height": frame_scale_height,
         "state": state,
         "questions_json": questions_json,
         "model": model,
@@ -281,7 +367,7 @@ def _cache_params(sample_rate, frame_scale, state, questions_json, model, same_s
     return params
 
 
-def _try_load_cache(cache, video_path, sample_rate, frame_scale, state, questions_json, model, same_scene_threshold=None, still_frame_threshold=None):
+def _try_load_cache(cache, video_path, sample_rate, frame_scale_height, state, questions_json, model, same_scene_threshold=None, still_frame_threshold=None):
     """Try to load cached results for a video + params (via analysis run).
 
     Returns (answers, data) where:
@@ -293,7 +379,7 @@ def _try_load_cache(cache, video_path, sample_rate, frame_scale, state, question
     try:
         cache_db = CacheDB(cache)
         params_hash = _params_hash(**_cache_params(
-            sample_rate, frame_scale, state, questions_json, model,
+            sample_rate, frame_scale_height, state, questions_json, model,
             same_scene_threshold, still_frame_threshold,
         ))
         content_hash = _content_hash(video_path)
@@ -336,7 +422,7 @@ def _try_load_cache(cache, video_path, sample_rate, frame_scale, state, question
         return None, None
 
 
-def _save_cache(cache, video_path, sample_rate, frame_scale, state, questions_json, model, all_results, total_sampled=None, same_scene_threshold=None, still_frame_threshold=None, status="complete"):
+def _save_cache(cache, video_path, sample_rate, frame_scale_height, state, questions_json, model, all_results, total_sampled=None, same_scene_threshold=None, still_frame_threshold=None, status="complete"):
     """Save all answer rows to SQLite cache.
 
     Args:
@@ -348,7 +434,7 @@ def _save_cache(cache, video_path, sample_rate, frame_scale, state, questions_js
     try:
         cache_db = CacheDB(cache)
         params_hash = _params_hash(**_cache_params(
-            sample_rate, frame_scale, state, questions_json, model,
+            sample_rate, frame_scale_height, state, questions_json, model,
             same_scene_threshold, still_frame_threshold,
         ))
         content_hash = _content_hash(video_path)
@@ -361,7 +447,7 @@ def _save_cache(cache, video_path, sample_rate, frame_scale, state, questions_js
 
         # Build full params for storage
         params_dict = _cache_params(
-            sample_rate, frame_scale, state, questions_json, model,
+            sample_rate, frame_scale_height, state, questions_json, model,
             same_scene_threshold, still_frame_threshold,
         )
         params_json = json.dumps(params_dict, sort_keys=True)
@@ -447,10 +533,12 @@ def _check_and_confirm_overwrite(cache, video_paths, questions, params_hash):
     """Check if video already has cached answers for any of the questions.
     If so, warn user and ask for confirmation before proceeding.
     Only flags as duplicate if question name AND params_hash match (same model+config).
+    Videos with complete cached results are skipped (not overwritten).
     """
     cache_db = CacheDB(cache)
     question_names = [q["name"] for q in questions]
     overlapping = []  # (vp, qname, count, status, run_id)
+    complete_skipped = []  # (vp, count) — videos skipped because they're already complete
 
     for vp in video_paths:
         video = cache_db.get_video(vp)
@@ -463,9 +551,18 @@ def _check_and_confirm_overwrite(cache, video_paths, questions, params_hash):
             if run.get("params_hash") != params_hash:
                 continue
             status = run.get("cache_status", "empty")
-            # If status is 'partial', we should RESUME, not prompt for overwrite.
-            # Only prompt if status is 'complete' (or 'empty' but has answers).
-            if status == "partial":
+            # Skip partial runs — they will be resumed, not overwritten.
+            # Skip complete runs — they are already finished, no need to overwrite.
+            if status in ("partial", "complete"):
+                if status == "complete":
+                    # Track for informational message
+                    cur = cache_db.conn.execute(
+                        "SELECT COUNT(*) FROM frame_answers WHERE run_id = ?",
+                        (run["id"],)
+                    )
+                    count = cur.fetchone()[0]
+                    if count > 0:
+                        complete_skipped.append((vp, count))
                 continue
             # Check if any answer matches our question names
             for qname in question_names:
@@ -478,6 +575,12 @@ def _check_and_confirm_overwrite(cache, video_paths, questions, params_hash):
                     overlapping.append((vp, qname, count, status, run["id"]))
 
     cache_db.close()
+
+    # Report complete videos that were skipped
+    if complete_skipped:
+        print("Skipping videos with complete cached results:", file=sys.stderr)
+        for vp, count in complete_skipped:
+            print(f"  {vp}: {count} answer rows (status=complete)", file=sys.stderr)
 
     if not overlapping:
         return
@@ -534,7 +637,7 @@ def _sql_with_params(sql: str, params: list) -> str:
     return result
 
 
-def _validate_batch_classify(frames_batch, model, state_template, questions, ollama_timeout, ollama_endpoint, batch_id_counter=None, history_state=None, provider="ollama", api_key=""):
+def _validate_batch_classify(frames_batch, model, state_template, questions, ollama_timeout, ollama_endpoint, batch_id_counter=None, history_state=None, provider="ollama", api_key="", max_retries=_DEFAULT_MAX_RETRIES, max_wait=_DEFAULT_MAX_WAIT, retry_delay=5):
     """Validate a batch of frames using multiple choice questions.
 
     frames_batch: list of tuples (frame_index, timestamp_seconds, b64_image, video_path)
@@ -573,7 +676,7 @@ def _validate_batch_classify(frames_batch, model, state_template, questions, oll
             "questions": questions_payload,
         }
 
-    try:
+    def _do_request():
         req = urllib.request.Request(
             ollama_endpoint,
             data=json.dumps(payload).encode("utf-8"),
@@ -581,27 +684,16 @@ def _validate_batch_classify(frames_batch, model, state_template, questions, oll
         )
         with urllib.request.urlopen(req, timeout=ollama_timeout) as response:
             res_json = json.loads(response.read().decode("utf-8"))
-        answers = res_json.get("answers", {})
-    except urllib.error.HTTPError as e:
-        try:
-            body = e.read().decode("utf-8", errors="replace")
-        except Exception:
-            body = "(unable to read error body)"
-        label = "OpenRouter" if provider == "openrouter" else "Ollama"
-        if e.code == 401 and not api_key:
-            print(f"{label} request failed (401 Unauthorized): no API key set. Set OPENROUTER_API_KEY env var or add openrouter_api_key to config.toml.", file=sys.stderr)
-        elif e.code == 404:
-            print(f"{label} request failed (404 Not Found): {body}", file=sys.stderr)
-        else:
-            print(f"{label} request failed ({e.code}): {body}", file=sys.stderr)
-        print(f"Check your provider settings and model name, then try again.", file=sys.stderr)
-        sys.exit(1)
-    except urllib.error.URLError as e:
-        print(f"Classify request failed: {e}. Check your provider settings and network connectivity.", file=sys.stderr)
-        sys.exit(1)
-    except Exception as e:
-        print(f"Classify request error: {e}", file=sys.stderr)
-        sys.exit(1)
+        return res_json.get("answers", {})
+
+    answers = _retry_on_transient_error(
+        _do_request,
+        provider=provider,
+        api_key=api_key,
+        max_retries=max_retries,
+        max_wait=retry_max_wait,
+        retry_delay=retry_delay,
+    )
 
     answer_rows = []
     for frame_index, ts, _b64, vp in frames_batch:
@@ -788,23 +880,17 @@ def _send_decision_request(endpoint, payload, timeout, provider, api_key=""):
     headers = {"Content-Type": "application/json"}
     if provider == "openrouter" and api_key:
         headers["Authorization"] = f"Bearer {api_key}"
-    req = urllib.request.Request(endpoint, data=json.dumps(payload).encode("utf-8"), headers=headers)
-    try:
+
+    def _do_request():
+        req = urllib.request.Request(endpoint, data=json.dumps(payload).encode("utf-8"), headers=headers)
         with urllib.request.urlopen(req, timeout=timeout) as response:
             return json.loads(response.read().decode("utf-8"))
-    except urllib.error.HTTPError as e:
-        try:
-            body = e.read().decode("utf-8", errors="replace")
-        except Exception:
-            body = "(unable to read error body)"
-        if e.code == 401 and not api_key:
-            print(f"OpenRouter request failed (401 Unauthorized): no API key set. Set OPENROUTER_API_KEY env var or add openrouter_api_key to config.toml.", file=sys.stderr)
-        elif e.code == 404:
-            print(f"OpenRouter request failed (404 Not Found): {body}", file=sys.stderr)
-        else:
-            print(f"OpenRouter request failed ({e.code}): {body}", file=sys.stderr)
-        print(f"Check your provider settings and model name, then try again.", file=sys.stderr)
-        sys.exit(1)
+
+    return _retry_on_transient_error(
+        _do_request,
+        provider=provider,
+        api_key=api_key,
+    )
 
 
 def cmd_analyze(args):
@@ -819,7 +905,7 @@ def cmd_analyze(args):
     provider = cfg_val("provider", "provider") or "ollama"
     ollama_endpoint = cfg_val("ollama_host", "ollama_host")
     ollama_model = cfg_val("decision_model", "decision_model")
-    frame_scale = cfg_val("frame_scale", "frame_scale")
+    frame_scale_height = cfg_val("frame_scale_height", "frame_scale_height") or _DEFAULT_FRAME_SCALE_HEIGHT
     recursive = cfg_val("recursive", "recursive")
     state_template = cfg_val("state_template", "state_template")
     cache = cfg_val("cache", "cache")
@@ -830,6 +916,9 @@ def cmd_analyze(args):
     openrouter_model = cfg_val("openrouter_model", "openrouter_model")
     openrouter_endpoint = cfg_val("openrouter_endpoint", "openrouter_endpoint")
     openrouter_timeout = cfg_val("openrouter_timeout", "openrouter_timeout")
+    max_retries = cfg_val("max_retries", "max_retries") or getattr(args, "max_retries", None) or _DEFAULT_MAX_RETRIES
+    retry_max_wait = cfg_val("retry_max_wait", "retry_max_wait") or getattr(args, "retry_max_wait", None) or _DEFAULT_MAX_WAIT
+    retry_delay = cfg_val("retry_delay", "retry_delay") or getattr(args, "retry_delay", None) or 5
 
     if not state_template:
         state_template = ""
@@ -872,7 +961,7 @@ def cmd_analyze(args):
     max_batch_size = _get_max_batch_size(provider, model, cfg)
     print(f"Batch limit: {max_batch_size} images/request (provider={provider}, model={model})", file=sys.stderr, flush=True)
 
-    print(f"Config: sample_rate={frame_sample_rate}, frame_scale={frame_scale:.2f}", file=sys.stderr)
+    print(f"Config: sample_rate={frame_sample_rate}, frame_scale_height={frame_scale_height}", file=sys.stderr)
     print(f"        provider={provider}, model={model}, host={endpoint}, state={state_template!r}, timeout={timeout}", file=sys.stderr)
     print(f"        questions={[q['name'] for q in questions]}", file=sys.stderr)
 
@@ -881,7 +970,7 @@ def cmd_analyze(args):
 
     # Build params_hash for duplicate detection (includes model, thresholds, etc.)
     params_hash = _params_hash(**_cache_params(
-        sample_rate, frame_scale, state_template, questions_json, model,
+        sample_rate, frame_scale_height, state_template, questions_json, model,
         same_scene_threshold, still_frame_threshold,
     ))
 
@@ -896,18 +985,16 @@ def cmd_analyze(args):
     batch_id_counter = 0
 
     def _scaled_bgr(frame_bgr):
-        scale = frame_scale if frame_scale else 0.2
         h, w = frame_bgr.shape[:2]
-        new_w = max(1, int(w * scale))
-        new_h = max(1, int(h * scale))
+        new_h = frame_scale_height
+        new_w = max(1, int(w * new_h / h))
         return cv2.resize(frame_bgr, (new_w, new_h), interpolation=cv2.INTER_AREA)
 
     def _b64_from_bgr(frame_bgr):
         rgb = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB)
         pil_img = Image.fromarray(rgb)
-        scale = frame_scale if frame_scale else 0.2
-        new_w = max(1, int(pil_img.width * scale))
-        new_h = max(1, int(pil_img.height * scale))
+        new_h = frame_scale_height
+        new_w = max(1, int(pil_img.width * new_h / pil_img.height))
         pil_img = pil_img.resize((new_w, new_h), Image.LANCZOS)
         buffered = io.BytesIO()
         pil_img.save(buffered, format="JPEG", quality=80)
@@ -966,7 +1053,9 @@ def cmd_analyze(args):
         history_state = _format_history_context()
         
         out, batch_id_counter = _validate_batch_classify(
-            batch, model, state_template, questions, timeout, endpoint, batch_id_counter, history_state, provider=provider, api_key=api_key
+            batch, model, state_template, questions, timeout, endpoint, batch_id_counter, history_state,
+            provider=provider, api_key=api_key,
+            max_retries=max_retries, max_wait=retry_max_wait, retry_delay=retry_delay,
         )
         all_results.extend(out)
         total_validated += len(batch)
@@ -1015,7 +1104,7 @@ def cmd_analyze(args):
                     vid_results.sort(key=lambda x: x["timestamp_seconds"])
                     _save_cache(
                         save_cache, seen_vp,
-                        sample_rate, frame_scale,
+                        sample_rate, frame_scale_height,
                         state_template, questions_json, model,
                         vid_results,
                         total_sampled=total_sampled,
@@ -1044,7 +1133,7 @@ def cmd_analyze(args):
         if cache:
             cache_results, cache_data = _try_load_cache(
                 cache, vp,
-                sample_rate, frame_scale,
+                sample_rate, frame_scale_height,
                 state_template, questions_json, model,
                 same_scene_threshold, still_frame_threshold,
             )
@@ -1187,7 +1276,7 @@ def cmd_analyze(args):
                         video_results.sort(key=lambda x: x["timestamp_seconds"])
                         _save_cache(
                             save_cache, vp,
-                            sample_rate, frame_scale,
+                            sample_rate, frame_scale_height,
                             state_template, questions_json, model,
                             video_results,
                             total_sampled=total_sampled,
@@ -1210,7 +1299,7 @@ def cmd_analyze(args):
                 video_results.sort(key=lambda x: x["timestamp_seconds"])
                 _save_cache(
                     save_cache, vp,
-                    sample_rate, frame_scale,
+                    sample_rate, frame_scale_height,
                     state_template, questions_json, model,
                     video_results,
                     total_sampled=total_sampled,
@@ -2949,14 +3038,13 @@ def _resolve_paths(paths: list[Path]) -> set[Path]:
     return {Path(p).resolve() for p in paths}
 
 
-def _image_to_b64(image_path: Path, frame_scale: float) -> str:
-    """Read an image file, scale it, and return a base-64 encoded JPEG string."""
+def _image_to_b64(image_path: Path, frame_scale_height: int = _DEFAULT_FRAME_SCALE_HEIGHT) -> str:
+    """Read an image file, scale it to frame_scale_height pixels tall (maintaining aspect ratio), and return a base-64 encoded JPEG string."""
     try:
         img = Image.open(str(image_path)).convert("RGB")
-        scale = frame_scale if frame_scale else 0.1
-        if scale != 1.0:
-            new_w = max(1, int(img.width * scale))
-            new_h = max(1, int(img.height * scale))
+        new_h = frame_scale_height
+        new_w = max(1, int(img.width * new_h / img.height))
+        if new_w != img.width or new_h != img.height:
             img = img.resize((new_w, new_h), Image.LANCZOS)
         buffered = io.BytesIO()
         img.save(buffered, format="JPEG", quality=80)
@@ -3013,7 +3101,7 @@ def _classify_image_with_ollama_impl(image_path: Path, question_name: str, cfg: 
     endpoint = resolve_ollama_endpoint(cfg.get("ollama_host", "localhost"))
 
     # encode image
-    b64 = _image_to_b64(image_path, cfg.get("frame_scale", 0.1))
+    b64 = _image_to_b64(image_path, cfg.get("frame_scale_height", _DEFAULT_FRAME_SCALE_HEIGHT))
 
     # build payload
     payload = {
@@ -3083,7 +3171,7 @@ def _classify_image_with_openrouter(image_path: Path, question_name: str, cfg: d
     timeout = cfg.get("openrouter_timeout", 60)
 
     # encode image
-    b64 = _image_to_b64(image_path, cfg.get("frame_scale", 0.1))
+    b64 = _image_to_b64(image_path, cfg.get("frame_scale_height", _DEFAULT_FRAME_SCALE_HEIGHT))
 
     # build OpenRouter payload (images embedded in state array)
     state_arr = []
@@ -3563,7 +3651,7 @@ def main():
     p_classify.add_argument("--questions", "-qs", type=str, default=None, help="JSON array of questions: [{\"name\":..., \"instructions\":..., \"criteria\":{...}}, ...]")
     p_classify.add_argument("--frame-sample-rate", "-fsr", type=int, default=None, help="Frame sampling interval in seconds (default: 3)")
     p_classify.add_argument("--ollama-host", "-oh", default=None, help="Ollama server address (default: 192.168.1.190). Falls back to localhost if unreachable")
-    p_classify.add_argument("--frame-scale", "-fs", type=float, default=None, help="Scale factor for frames sent to the model (0.0-1.0, default: 0.1). Lower = faster")
+    p_classify.add_argument("--frame-scale-height", "-fsh", type=int, default=None, help="Target height in pixels for images sent to the model API. Images are scaled to this height maintaining aspect ratio. Default from config.toml: frame_scale_height = 360.")
     p_classify.add_argument("--decision-model", "-dm", default=None, help="Decision model name (default: typesafe/jev-1.14)")
     p_classify.add_argument("--ollama-timeout", "-ot", type=int, default=None, help="Ollama request timeout in seconds (default: 60)")
     p_classify.add_argument("--still-frame-threshold", "-sft", type=float, default=None, help="Similarity (0-1) above which a frame is considered still (default: 0.95)")
@@ -3580,12 +3668,16 @@ def main():
     p_classify.add_argument("--openrouter-endpoint", type=str, default=None, help="OpenRouter API endpoint (default: https://openrouter.ai/api/alpha/decisions)")
     p_classify.add_argument("--openrouter-timeout", type=int, default=None, help="OpenRouter request timeout in seconds (default: 60)")
     p_classify.add_argument("--max-images-per-request", "-mipr", type=int, default=None, help="Max images per batch request. >0 overrides auto-detection (default: -1 = auto from model). Capped by model's native limit.")
+    p_classify.add_argument("--max-retries", type=int, default=None, help="Max retries for transient API errors (408, 429, 5xx, network). Default from config.toml: max_retries = 5.")
+    p_classify.add_argument("--retry-max-wait", type=int, default=None, help="Max wait seconds per retry (caps delay). Default from config.toml: retry_max_wait = 30.")
+    p_classify.add_argument("--retry-delay", type=int, default=None, help="Base delay in seconds between retries. Default from config.toml: retry_delay = 5.")
+
     p_classify.set_defaults(func=cmd_analyze)
 
     # ---- query ----
     p_query = sub.add_parser("query", help="Query the cache or extract frames based on SQL")
     p_query.add_argument("--cache", type=str, default=None, help="Path to SQLite cache file (default: ./.cache.db)")
-    p_query.add_argument("sql", type=str, nargs="?", default="SELECT fa.frame_index, fa.timestamp_seconds, fa.question_name, fa.top_choice, fa.top_probability FROM frame_answers fa JOIN analysis_runs ar ON fa.run_id = ar.id WHERE top_probability > 0.5", help="SQL query to execute")
+    p_query.add_argument("sql", type=str, nargs="?", default="SELECT fa.frame_index, fa.timestamp_seconds, fa.question_name, fa.top_choice, fa.top_probability, fa.run_id FROM frame_answers fa JOIN analysis_runs ar ON fa.run_id = ar.id WHERE top_probability > 0.5", help="SQL query to execute")
     p_query.add_argument("--save-frame", type=str, default=None, help="Directory to save extracted frames")
     p_query.set_defaults(func=cmd_query)
 

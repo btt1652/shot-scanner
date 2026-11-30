@@ -24,7 +24,7 @@ Set the `provider` key in `config.toml` or use `--provider ollama` / `--provider
 | **API key env var** | N/A | `OPENROUTER_API_KEY` |
 | **Image count limit** | 4 per request | Varies by model (see below) |
 
-All other settings (`frame_scale`, `state_template`, `frame_history`, questions, etc.) are shared.
+All other settings (`frame_scale_height`, `state_template`, `frame_history`, questions, etc.) are shared.
 
 ### Ollama Quick Start
 
@@ -78,7 +78,7 @@ The `config.toml` file uses a structured format with `[ollama]` and `[openrouter
 provider = "ollama"
 
 # --- Provider-agnostic settings (used by both Ollama and OpenRouter) ---
-frame_scale = 0.1                # Scale factor for frames sent to model (0.0–1.0)
+frame_scale_height = 360          # Target height in pixels for frames sent to model (maintains aspect ratio)
 decision_model = "d1:3b"         # Model name
 state_template = ""               # Context string prepended to every request
 frame_history = 5                 # Number of prior frames to include as context
@@ -151,7 +151,7 @@ Command-line arguments take precedence over `config.toml`:
 | `--ollama-timeout N` | Request timeout | `--ollama-timeout 120` |
 | `--state-template TEXT` | State context string | `--state-template "frame from X"` |
 | `--frame-history N` | Frame context window | `--frame-history 10` |
-| `--frame-scale SCALE` | Frame scale factor | `--frame-scale 0.1` |
+| `--frame-scale-height HEIGHT` | Target height in pixels for frames sent to model | `--frame-scale-height 360` |
 | `--openrouter-api-key SK` | OpenRouter API key | `--openrouter-api-key sk-...` |
 | `--openrouter-model MODEL` | OpenRouter model | `--openrouter-model typesafe/jev-1.14` |
 | `--openrouter-endpoint URL` | OpenRouter endpoint | `--openrouter-endpoint https://...` |

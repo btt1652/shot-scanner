@@ -19,11 +19,19 @@ recursive = false
 merge_threshold = 3         # >0 enables -mt (all-mode merging)
 stitch_min_duration = 3     # Minimum duration (seconds) for each stitched section, including isolated frames
 
+# Retry settings for API requests (OpenRouter/Ollama)
+max_retries = 5             # Max retry attempts for transient errors (408, 429, 5xx, network)
+retry_max_wait = 30         # Max wait seconds per retry (caps delay between retries)
+retry_delay = 5             # Base delay in seconds between retries
+
 
 # Frame processing settings used by both Ollama and OpenRouter providers.
 provider = "openrouter"
 frame_sample_rate = 1
-frame_scale = 0.1
+# Target height in pixels for images sent to the model API.
+# Images are scaled down so their height matches this value,
+# maintaining the original aspect ratio (no distortion).
+frame_scale_height = 360
 decision_model = "clef-flash:9b"
 state_template = "frame from an adult video"
 frame_history = 5

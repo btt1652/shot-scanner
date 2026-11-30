@@ -29,8 +29,10 @@ def default_config() -> dict:
     return {
         "frame_sample_rate": 1,
         "provider": "ollama",
-        # Provider-agnostic frame processing settings (used by both Ollama and OpenRouter)
-        "frame_scale": 0.1,
+        # Image scaling: target height in pixels for frames sent to the model API.
+        # Images are scaled down so their height matches this value,
+        # maintaining the original aspect ratio (no distortion).
+        "frame_scale_height": 360,
         "decision_model": "typesafe/jev-1.14",
         "state_template": "sample frame from a video",
         "frame_history": 5,
@@ -42,6 +44,10 @@ def default_config() -> dict:
         "openrouter_endpoint": "https://openrouter.ai/api/alpha/decisions",
         "openrouter_timeout": 60,
         "max_images_per_request": -1,
+        # Retry settings for API requests (OpenRouter/Ollama)
+        "max_retries": 5,
+        "retry_max_wait": 30,
+        "retry_delay": 5,
         # Override specific models in config.toml under [model_image_limits]
         # Unlisted models fall back to built-in defaults (see scs/cli.py _BUILTIN_MODEL_LIMITS)
         "model_image_limits": {},
