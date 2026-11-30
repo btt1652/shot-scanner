@@ -2660,16 +2660,18 @@ def cmd_cache(args):
         answers = cache_db.get_answers(run_id)
 
         # Print run details
+        cache_status = run['cache_status'] if 'cache_status' in run.keys() else 'unknown'
         print(f"Run ID: {run['id']}", file=sys.stderr)
         print(f"Video: {run['video_path']}", file=sys.stderr)
         print(f"Model: {run['model']}", file=sys.stderr)
-        print(f"Status: {run.get('cache_status', 'unknown')}", file=sys.stderr)
+        print(f"Status: {cache_status}", file=sys.stderr)
         print(f"Created: {run['created_at']}", file=sys.stderr)
         print(f"Params hash: {run['params_hash']}", file=sys.stderr)
         print(f"Params: {json.dumps(params, indent=2)}", file=sys.stderr)
         print(f"Questions: {len(questions)}", file=sys.stderr)
         for q in questions:
-            print(f"  - {q['name']}: {q.get('instructions', '')[:80]}", file=sys.stderr)
+            instructions = q.get('instructions', '')[:80] if isinstance(q, dict) else ''
+            print(f"  - {q['name']}: {instructions}", file=sys.stderr)
         print(f"Answer rows: {len(answers)}", file=sys.stderr)
         if answers:
             print(f"First answer: frame_index={answers[0]['frame_index']}, timestamp={answers[0]['timestamp_seconds']:.1f}s", file=sys.stderr)
