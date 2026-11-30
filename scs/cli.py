@@ -2604,7 +2604,7 @@ def cmd_cache(args):
 
         query = f"""
             SELECT ar.id as run_id, v.video_path, ar.model, ar.cache_status, ar.created_at,
-                   COUNT(fa.id) as answer_count
+                   COUNT(fa.id) as answer_count, ar.params_hash
             FROM analysis_runs ar
             JOIN videos v ON ar.video_id = v.id
             LEFT JOIN frame_answers fa ON ar.id = fa.run_id
