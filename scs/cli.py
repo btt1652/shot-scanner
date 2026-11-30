@@ -3826,8 +3826,8 @@ def main():
     p_classify.add_argument("--cache", "-c", type=str, default=None, help="Path to SQLite cache file (default: ./.cache.db)")
     p_classify.add_argument("--state-template", "-s", type=str, default=None, help="State context string prepended to every request (default: 'sample frame from a video')")
     p_classify.add_argument("--frame-history", "-fh", type=int, default=None, help="Number of previous processed frames to include as context (default: 5). Set to 0 to disable.")
-    p_classify.add_argument("--start-time", "-stime", type=str, default=None, help="Start analysis at this timestamp (HH:MM:SS or MM:SS or seconds). Only process frames from this point.")
-    p_classify.add_argument("--end-time", "-etime", type=str, default=None, help="End analysis at this timestamp (HH:MM:SS or MM:SS or seconds). Only process frames up to this point.")
+    p_classify.add_argument("--start-time", "-st", type=str, default=None, help="Start analysis at this timestamp (HH:MM:SS or MM:SS or seconds). Only process frames from this point.")
+    p_classify.add_argument("--end-time", "-et", type=str, default=None, help="End analysis at this timestamp (HH:MM:SS or MM:SS or seconds). Only process frames up to this point.")
 
     # ---- OpenRouter options ----
     p_classify.add_argument("--provider", type=str, default=None, help="Decision provider: 'ollama' (default) or 'openrouter'")

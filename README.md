@@ -54,7 +54,7 @@ scs analyze video.mp4
 
 # Analyze only a section of the video
 scs analyze video.mp4 --start-time 00:01:30 --end-time 00:05:00
-scs analyze video.mp4 -stime 00:01:30 -etime 00:05:00
+scs analyze video.mp4 -st 00:01:30 -et 00:05:00
 
 # Or via CLI flags (overrides config)
 scs analyze video.mp4 \
