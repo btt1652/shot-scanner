@@ -2266,6 +2266,7 @@ def cmd_search(args):
                         "end_timestamp": ts,
                         "frame_indices": [fid],
                         "video_id": r.get("video_id"),
+                        "source_video_path": r.get("source_video_path"),
                     }
             if current is not None:
                 ranges.append(current)
@@ -2729,10 +2730,10 @@ def cmd_search(args):
     else:
         # Default: ASCII table — concise, human-readable columns
         if rows:
-            display_cols = ["run_id", "video_path", "timestamp_seconds", "frame_index"]
+            display_cols = ["run_id", "source_video_path", "timestamp_seconds", "frame_index"]
             # Use start/end timestamps for merged ranges
             if rows and "start_timestamp" in rows[0]:
-                display_cols = ["run_id", "video_path", "start_timestamp", "end_timestamp", "frame_count"]
+                display_cols = ["run_id", "source_video_path", "start_timestamp", "end_timestamp", "frame_count"]
             _print_table(rows, columns=display_cols)
         else:
             print("(no rows)")
@@ -3876,10 +3877,10 @@ def cmd_isearch(args):
     else:
         # Default: ASCII table — concise, human-readable columns
         if rows:
-            display_cols = ["run_id", "video_path", "timestamp_seconds", "frame_index"]
+            display_cols = ["run_id", "source_video_path", "timestamp_seconds", "frame_index"]
             # Use start/end timestamps for merged ranges
             if rows and "start_timestamp" in rows[0]:
-                display_cols = ["run_id", "video_path", "start_timestamp", "end_timestamp", "frame_count"]
+                display_cols = ["run_id", "source_video_path", "start_timestamp", "end_timestamp", "frame_count"]
             _print_table(rows, columns=display_cols)
         else:
             print("(no rows)")
