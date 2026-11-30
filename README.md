@@ -169,7 +169,10 @@ Command-line arguments take precedence over `config.toml`:
 
 If the scores from `scs analyze` don't match what you get when sending frames manually to OpenRouter:
 
-1. Use `--save-frames` (or `-sf`) to save the frames with result overlays (annotated JPEG images):
+1. Use `--save-frames` (or `-sf`) to save annotated frames with result overlays during analysis.
+   This is useful for debugging response discrepancies — it saves JPEG images showing what the model saw
+   and what it decided. **Note: this affects performance** (slower) since it decodes and re-encodes images.
+   Skip this flag for normal fast processing.
    ```bash
    scs analyze video.mp4 --save-frames ./debug_frames
    scs analyze video.mp4 -sf ./debug_frames
