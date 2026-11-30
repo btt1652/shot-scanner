@@ -3763,7 +3763,7 @@ def main():
     p_classify.add_argument("--max-retries", type=int, default=None, help="Max retries for transient API errors (408, 429, 5xx, network). Default from config.toml: max_retries = 5.")
     p_classify.add_argument("--retry-max-wait", type=int, default=None, help="Max wait seconds per retry (caps delay). Default from config.toml: retry_max_wait = 30.")
     p_classify.add_argument("--retry-delay", type=int, default=None, help="Base delay in seconds between retries. Default from config.toml: retry_delay = 5.")
-    p_classify.add_argument("--save-frames", type=str, default=None, metavar="DIR", help="Directory to save the prepared JPEG frames that are sent to the API. Useful for debugging response discrepancies.")
+    p_classify.add_argument("--save-frames", "-sf", type=str, default=None, metavar="DIR", help="Directory to save the prepared JPEG frames that are sent to the API. Useful for debugging response discrepancies.")
 
     p_classify.set_defaults(func=cmd_analyze)
 
