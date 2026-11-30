@@ -1489,11 +1489,14 @@ def _print_table(rows, columns=None):
             dr = {}
             for c in columns:
                 if c == "timestamp_seconds":
-                    dr["timestamp"] = _format_ts(r.get(c, ""))
+                    v = r.get(c)
+                    dr["timestamp"] = _format_ts(v) if v is not None else ""
                 elif c == "start_timestamp":
-                    dr["start"] = _format_ts(r.get(c, ""))
+                    v = r.get(c)
+                    dr["start"] = _format_ts(v) if v is not None else ""
                 elif c == "end_timestamp":
-                    dr["end"] = _format_ts(r.get(c, ""))
+                    v = r.get(c)
+                    dr["end"] = _format_ts(v) if v is not None else ""
                 elif c == "confidence" and r.get("confidence") is None:
                     continue  # skip None confidence
                 elif c == "probabilities_json":
@@ -1505,11 +1508,14 @@ def _print_table(rows, columns=None):
                 elif c == "source_video_path":
                     dr["video"] = os.path.basename(r[c])
                 elif c == "start_timestamp_seconds":
-                    dr["start"] = _format_ts(r.get(c, ""))
+                    v = r.get(c)
+                    dr["start"] = _format_ts(v) if v is not None else ""
                 elif c == "end_timestamp_seconds":
-                    dr["end"] = _format_ts(r.get(c, ""))
+                    v = r.get(c)
+                    dr["end"] = _format_ts(v) if v is not None else ""
                 elif c == "timestamp_seconds":
-                    dr["timestamp"] = _format_ts(r.get(c, ""))
+                    v = r.get(c)
+                    dr["timestamp"] = _format_ts(v) if v is not None else ""
                 else:
                     key = c
                     if key == "question_name":
@@ -2728,6 +2734,9 @@ def cmd_search(args):
         # Default: ASCII table — concise, human-readable columns
         if rows:
             display_cols = ["run_id", "question_name", "top_choice", "top_probability", "timestamp_seconds", "frame_index"]
+            # Use start/end timestamps for merged ranges
+            if rows and "start_timestamp" in rows[0]:
+                display_cols = ["run_id", "question_name", "top_choice", "top_probability", "start_timestamp", "end_timestamp", "frame_count"]
             _print_table(rows, columns=display_cols)
         else:
             print("(no rows)")
