@@ -1076,23 +1076,25 @@ def cmd_analyze(args):
             for r in out:
                 results_by_frame[r.get("frame_index", 0)] = r
 
-            for fi, ts, b64, vp in batch:
-                ts_formatted = f"{int(ts)//3600:02d}:{int(ts)%3600//60:02d}:{int(ts)%60:02d}"
-                try:
-                    img_data = base64.b64decode(b64)
-                    frame_arr = np.frombuffer(img_data, dtype=np.uint8)
-                    frame_bgr = cv2.imdecode(frame_arr, cv2.IMREAD_COLOR)
-                    if frame_bgr is not None:
-                        frame_results = results_by_frame.get(fi)
-                        if frame_results is not None:
-                            questions_data = [frame_results]
-                            annotated = _draw_result_on_frame(frame_bgr, questions_data)
-                        else:
-                            annotated = frame_bgr
-                        ann_path = os.path.join(save_frames_dir, f"f{fi}_{ts_formatted}.jpg")
-                        cv2.imwrite(ann_path, annotated)
-                except Exception as e:
-                    print(f"Warning: Failed to save annotated frame {fi}: {e}", file=sys.stderr)
+            # Only save the first frame of the batch (all frames share same results)
+            first_fi, first_ts, first_b64, first_vp = batch[0]
+            ts_formatted = f"{int(first_ts)//3600:02d}:{int(first_ts)%3600//60:02d}:{int(first_ts)%60:02d}"
+            try:
+                img_data = base64.b64decode(first_b64)
+                frame_arr = np.frombuffer(img_data, dtype=np.uint8)
+                frame_bgr = cv2.imdecode(frame_arr, cv2.IMREAD_COLOR)
+                if frame_bgr is not None:
+                    # Use first result's questions_data for overlay
+                    first_result = results_by_frame.get(first_fi)
+                    if first_result is not None:
+                        questions_data = [first_result]
+                        annotated = _draw_result_on_frame(frame_bgr, questions_data)
+                    else:
+                        annotated = frame_bgr
+                    ann_path = os.path.join(save_frames_dir, f"f{first_fi}_{ts_formatted}_batch{batch_id_counter}.jpg")
+                    cv2.imwrite(ann_path, annotated)
+            except Exception as e:
+                print(f"Warning: Failed to save annotated frame: {e}", file=sys.stderr)
 
         # Add this batch's results to history tracking
         # Group output rows by frame_index first
