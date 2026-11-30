@@ -1058,6 +1058,18 @@ def cmd_analyze(args):
         nonlocal batch, total_validated, batch_id_counter
         if not batch:
             return
+        # Save prepared frames for debugging if requested
+        if save_frames_dir:
+            for fi, ts, b64, vp in batch:
+                ts_formatted = f"{int(ts)//3600:02d}:{int(ts)%3600//60:02d}:{int(ts)%60:02d}"
+                frame_path = os.path.join(save_frames_dir, f"f{fi}_{ts_formatted}.jpg")
+                try:
+                    img_data = base64.b64decode(b64)
+                    with open(frame_path, "wb") as f:
+                        f.write(img_data)
+                except Exception as e:
+                    print(f"Warning: Failed to save frame {fi}: {e}", file=sys.stderr)
+
         # Build history context from previous processed frames
         history_state = _format_history_context()
         
@@ -1094,6 +1106,10 @@ def cmd_analyze(args):
         batch = []
 
     save_cache = cache
+    save_frames_dir = getattr(args, "save_frames", None)
+    if save_frames_dir:
+        os.makedirs(save_frames_dir, exist_ok=True)
+        print(f"Saving prepared frames to: {save_frames_dir}", file=sys.stderr)
 
     # Register signal handler for graceful Ctrl+C / SIGINT mid-run
     _shutdown_saving = False
@@ -3747,6 +3763,7 @@ def main():
     p_classify.add_argument("--max-retries", type=int, default=None, help="Max retries for transient API errors (408, 429, 5xx, network). Default from config.toml: max_retries = 5.")
     p_classify.add_argument("--retry-max-wait", type=int, default=None, help="Max wait seconds per retry (caps delay). Default from config.toml: retry_max_wait = 30.")
     p_classify.add_argument("--retry-delay", type=int, default=None, help="Base delay in seconds between retries. Default from config.toml: retry_delay = 5.")
+    p_classify.add_argument("--save-frames", type=str, default=None, metavar="DIR", help="Directory to save the prepared JPEG frames that are sent to the API. Useful for debugging response discrepancies.")
 
     p_classify.set_defaults(func=cmd_analyze)
 

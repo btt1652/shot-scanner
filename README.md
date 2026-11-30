@@ -165,6 +165,22 @@ Command-line arguments take precedence over `config.toml`:
 
 **Example**: Running `scs analyze video.mp4 --provider openrouter --openrouter-model typesafe/jev-1.14` uses OpenRouter with Jev for this run; running `scs search video.mp4 --model typesafe/jev-1.14` filters cached results to that model.
 
+### Debugging Response Discrepancies
+
+If the scores from `scs analyze` don't match what you get when sending frames manually to OpenRouter:
+
+1. Use `--save-frames` to save the exact JPEG images that are sent to the API:
+   ```bash
+   scs analyze video.mp4 --save-frames ./debug_frames
+   ```
+
+2. Use `debug_request.py` to replicate the exact request process and see the raw OpenRouter response:
+   ```bash
+   python3 debug_request.py video.mp4 --num-frames 5 --save-frames
+   ```
+
+3. Compare the saved frames and raw response with your manual OpenRouter calls to identify discrepancies (e.g., image quality, frame selection, model version).
+
 ## Max Images Per Request
 
 Batches are grouped by scene similarity and capped at a maximum number of images per request.
@@ -258,6 +274,12 @@ python3 -m scs analyze video.mp4 --provider openrouter --openrouter-api-key sk-.
 
 # Analyze with specific OpenRouter model
 python3 -m scs analyze video.mp4 --provider openrouter --openrouter-model typesafe/jev-1.14
+
+# Save prepared frames for debugging (saves JPEG images of frames sent to API)
+python3 -m scs analyze video.mp4 --save-frames ./debug_frames
+
+# Debug: replicate frame preparation and send to OpenRouter manually
+python3 debug_request.py video.mp4 --num-frames 5 --save-frames
 
 # Search with filters
 scs search video.mp4 --activity yes --prob 0.8 --time_of_day evening
