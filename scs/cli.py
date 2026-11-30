@@ -1476,8 +1476,9 @@ def _format_ts(ts):
 def _print_table(rows, columns=None):
     """Print a list of dicts as an aligned text table.
 
-    If columns is provided, only show those columns and rename
-    timestamp_seconds to timestamp (HH:MM:SS format).
+    If columns is provided, only show those columns with
+    human-readable formatting (timestamps as HH:MM:SS,
+    video paths as basenames).
     """
     if not rows:
         print("(no rows)")
@@ -1507,6 +1508,8 @@ def _print_table(rows, columns=None):
                     continue
                 elif c == "source_video_path":
                     dr["video"] = os.path.basename(r[c])
+                elif c == "video_path":
+                    dr["video"] = os.path.basename(r.get(c, ""))
                 elif c == "start_timestamp_seconds":
                     v = r.get(c)
                     dr["start"] = _format_ts(v) if v is not None else ""
@@ -1517,14 +1520,7 @@ def _print_table(rows, columns=None):
                     v = r.get(c)
                     dr["timestamp"] = _format_ts(v) if v is not None else ""
                 else:
-                    key = c
-                    if key == "question_name":
-                        key = "question"
-                    elif key == "top_probability":
-                        key = "prob"
-                    elif key == "top_choice":
-                        key = "choice"
-                    dr[key] = r.get(c, "")
+                    dr[c] = r.get(c, "")
             display_rows.append(dr)
         rows = display_rows
 
@@ -2733,10 +2729,10 @@ def cmd_search(args):
     else:
         # Default: ASCII table — concise, human-readable columns
         if rows:
-            display_cols = ["run_id", "question_name", "top_choice", "top_probability", "timestamp_seconds", "frame_index"]
+            display_cols = ["run_id", "video_path", "timestamp_seconds", "frame_index"]
             # Use start/end timestamps for merged ranges
             if rows and "start_timestamp" in rows[0]:
-                display_cols = ["run_id", "question_name", "top_choice", "top_probability", "start_timestamp", "end_timestamp", "frame_count"]
+                display_cols = ["run_id", "video_path", "start_timestamp", "end_timestamp", "frame_count"]
             _print_table(rows, columns=display_cols)
         else:
             print("(no rows)")
@@ -3880,7 +3876,10 @@ def cmd_isearch(args):
     else:
         # Default: ASCII table — concise, human-readable columns
         if rows:
-            display_cols = ["run_id", "question_name", "top_choice", "top_probability", "timestamp_seconds", "frame_index"]
+            display_cols = ["run_id", "video_path", "timestamp_seconds", "frame_index"]
+            # Use start/end timestamps for merged ranges
+            if rows and "start_timestamp" in rows[0]:
+                display_cols = ["run_id", "video_path", "start_timestamp", "end_timestamp", "frame_count"]
             _print_table(rows, columns=display_cols)
         else:
             print("(no rows)")
