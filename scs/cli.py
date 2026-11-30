@@ -1058,6 +1058,7 @@ def cmd_analyze(args):
         nonlocal batch, total_validated, batch_id_counter
         if not batch:
             return
+
         # Build history context from previous processed frames
         history_state = _format_history_context()
 
@@ -1068,6 +1069,31 @@ def cmd_analyze(args):
         )
         all_results.extend(out)
         total_validated += len(batch)
+
+        # Save annotated frames with results overlay if requested
+        if save_frames_dir:
+            # Group results by frame_index
+            results_by_frame = {}
+            for r in out:
+                results_by_frame[r.get("frame_index", 0)] = r
+
+            for fi, ts, b64, vp in batch:
+                ts_formatted = f"{int(ts)//3600:02d}:{int(ts)%3600//60:02d}:{int(ts)%60:02d}"
+                try:
+                    img_data = base64.b64decode(b64)
+                    frame_arr = np.frombuffer(img_data, dtype=np.uint8)
+                    frame_bgr = cv2.imdecode(frame_arr, cv2.IMREAD_COLOR)
+                    if frame_bgr is not None:
+                        frame_results = results_by_frame.get(fi)
+                        if frame_results is not None:
+                            questions_data = [frame_results]
+                            annotated = _draw_result_on_frame(frame_bgr, questions_data)
+                        else:
+                            annotated = frame_bgr
+                        ann_path = os.path.join(save_frames_dir, f"f{fi}_{ts_formatted}.jpg")
+                        cv2.imwrite(ann_path, annotated)
+                except Exception as e:
+                    print(f"Warning: Failed to save annotated frame {fi}: {e}", file=sys.stderr)
 
         # Add this batch's results to history tracking
         # Group output rows by frame_index first
@@ -1095,8 +1121,6 @@ def cmd_analyze(args):
 
     save_cache = cache
     save_frames_dir = getattr(args, "save_frames", None)
-    # Store frame data for post-processing save (frame_index -> (b64, ts))
-    saved_frame_data = {} if save_frames_dir else None
     if save_frames_dir:
         os.makedirs(save_frames_dir, exist_ok=True)
         print(f"Saving prepared frames to: {save_frames_dir}", file=sys.stderr)
@@ -1245,8 +1269,6 @@ def cmd_analyze(args):
                     batch_ref_gray = small_gray
                     batch_ref_ts = ts
                     batch = [(frame_index, ts, b64, vp)]
-                    if save_frames_dir:
-                        saved_frame_data[frame_index] = (b64, ts)
                     total_extracted += 1
                     skip_frame = False
                     ts_formatted = f"{int(ts)//3600:02d}:{int(ts)%3600//60:02d}:{int(ts)%60:02d}"
@@ -1269,8 +1291,6 @@ def cmd_analyze(args):
                     elif similarity >= same_scene_threshold and len(batch) < max_batch_size:
                         print(f"sim check {ts_cur_formatted} <-> {ts_ref_formatted} sim={similarity:.2f} (same scene)", file=sys.stderr)
                         batch.append((frame_index, ts, b64, vp))
-                        if save_frames_dir:
-                            saved_frame_data[frame_index] = (b64, ts)
                         total_extracted += 1
                         batch_ts = ", ".join(f"{int(t)//3600:02d}:{int(t)%3600//60:02d}:{int(t)%60:02d}" for _, t, _, _ in batch)
                         print(f"add {ts_cur_formatted} to request [{batch_ts}]", file=sys.stderr)
@@ -1313,34 +1333,6 @@ def cmd_analyze(args):
 
         # Flush remaining batch for this video
         _flush_batch()
-
-        # Save annotated frames with results overlay after processing
-        if save_frames_dir and all_results:
-            # Group results by frame_index
-            results_by_frame = {}
-            for r in all_results:
-                fi = r.get("frame_index", 0)
-                if fi not in results_by_frame:
-                    results_by_frame[fi] = r
-
-            for fi, (b64, ts) in saved_frame_data.items():
-                ts_formatted = f"{int(ts)//3600:02d}:{int(ts)%3600//60:02d}:{int(ts)%60:02d}"
-                try:
-                    img_data = base64.b64decode(b64)
-                    frame_arr = np.frombuffer(img_data, dtype=np.uint8)
-                    frame_bgr = cv2.imdecode(frame_arr, cv2.IMREAD_COLOR)
-                    if frame_bgr is not None:
-                        frame_results = results_by_frame.get(fi)
-                        if frame_results is not None:
-                            questions_data = [frame_results]
-                            annotated = _draw_result_on_frame(frame_bgr, questions_data)
-                        else:
-                            annotated = frame_bgr
-                        ann_path = os.path.join(save_frames_dir, f"f{fi}_{ts_formatted}.jpg")
-                        cv2.imwrite(ann_path, annotated)
-                except Exception as e:
-                    print(f"Warning: Failed to save annotated frame {fi}: {e}", file=sys.stderr)
-            print(f"Saved {len(saved_frame_data)} annotated frame(s) to {save_frames_dir}", file=sys.stderr)
 
         # Save cache for this video (only if not interrupted)
         if save_cache and not _shutdown_saving:
