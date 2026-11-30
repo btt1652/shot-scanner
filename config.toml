@@ -32,6 +32,11 @@ frame_sample_rate = 1
 # Images are scaled down so their height matches this value,
 # maintaining the original aspect ratio (no distortion).
 frame_scale_height = 240
+
+# Section analysis: process only a portion of the video
+# start_time = "00:01:30"  # HH:MM:SS, MM:SS, or seconds
+# end_time = "00:05:00"    # HH:MM:SS, MM:SS, or seconds
+# (Can also be set via --start-time / --end-time CLI flags)
 decision_model = "clef-flash:9b"
 state_template = "frame from an adult video"
 frame_history = 5

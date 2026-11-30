@@ -797,6 +797,40 @@ def _resolve_video_paths(inputs, recursive=False, extensions=None):
     return resolved, missing
 
 
+def _parse_timestamp(ts_str):
+    """Parse a timestamp string to seconds.
+
+    Supports formats:
+      - HH:MM:SS
+      - MM:SS
+      - SS (float)
+    Returns seconds as float, or None if parsing fails.
+    """
+    if ts_str is None:
+        return None
+    ts_str = ts_str.strip()
+    # Try plain number (seconds)
+    try:
+        return float(ts_str)
+    except ValueError:
+        pass
+    # Try HH:MM:SS or MM:SS
+    parts = ts_str.split(":")
+    if len(parts) == 3:
+        try:
+            h, m, s = int(parts[0]), int(parts[1]), float(parts[2])
+            return h * 3600 + m * 60 + s
+        except ValueError:
+            pass
+    elif len(parts) == 2:
+        try:
+            m, s = int(parts[0]), float(parts[1])
+            return m * 60 + s
+        except ValueError:
+            pass
+    return None
+
+
 def _normalize_ollama_endpoint(endpoint):
     """Normalize an Ollama endpoint to a full URL."""
     if not endpoint:
@@ -1247,14 +1281,40 @@ def cmd_analyze(args):
         stride = max(1, int(fps * sample_rate))
         total_sampled = int((total_frames + stride - 1) / stride) if total_frames is not None else 0
 
+        # Parse start/end time if specified
+        start_frame = 0
+        end_frame = total_frames if total_frames is not None else None
+        start_time = getattr(args, "start_time", None)
+        end_time = getattr(args, "end_time", None)
+        if start_time is not None:
+            start_seconds = _parse_timestamp(start_time)
+            if start_seconds is not None:
+                start_frame = int(start_seconds * fps)
+                print(f"Start frame: {start_frame} (timestamp {start_time})", file=sys.stderr)
+        if end_time is not None:
+            end_seconds = _parse_timestamp(end_time)
+            if end_seconds is not None:
+                end_frame = int(end_seconds * fps)
+                print(f"End frame: {end_frame} (timestamp {end_time})", file=sys.stderr)
+
+        # Adjust start_frame if resuming from cache
         if frame_index > 0:
-            cap.set(cv2.CAP_PROP_POS_FRAMES, frame_index)
+            start_frame = max(start_frame, frame_index)
+
+        if start_frame > 0:
+            cap.set(cv2.CAP_PROP_POS_FRAMES, start_frame)
+            frame_index = start_frame
+            print(f"Resuming from frame_index={start_frame}", file=sys.stderr)
 
         total_skipped = 0  # still frames skipped
 
         while True:
             ret, frame_bgr = cap.read()
             if not ret:
+                break
+
+            # Stop if we've reached the end frame
+            if end_frame is not None and frame_index > end_frame:
                 break
 
             if frame_index % stride == 0:
@@ -3766,6 +3826,8 @@ def main():
     p_classify.add_argument("--cache", "-c", type=str, default=None, help="Path to SQLite cache file (default: ./.cache.db)")
     p_classify.add_argument("--state-template", "-s", type=str, default=None, help="State context string prepended to every request (default: 'sample frame from a video')")
     p_classify.add_argument("--frame-history", "-fh", type=int, default=None, help="Number of previous processed frames to include as context (default: 5). Set to 0 to disable.")
+    p_classify.add_argument("--start-time", "-stime", type=str, default=None, help="Start analysis at this timestamp (HH:MM:SS or MM:SS or seconds). Only process frames from this point.")
+    p_classify.add_argument("--end-time", "-etime", type=str, default=None, help="End analysis at this timestamp (HH:MM:SS or MM:SS or seconds). Only process frames up to this point.")
 
     # ---- OpenRouter options ----
     p_classify.add_argument("--provider", type=str, default=None, help="Decision provider: 'ollama' (default) or 'openrouter'")
