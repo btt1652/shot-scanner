@@ -1463,11 +1463,65 @@ def cmd_analyze(args):
         print("No answers generated.", file=sys.stderr)
 
 
-def _print_table(rows):
-    """Print a list of dicts as an aligned text table."""
+def _format_ts(ts):
+    """Format seconds as HH:MM:SS."""
+    if ts is None:
+        return ""
+    h = int(ts // 3600)
+    m = int(ts % 3600 // 60)
+    s = int(ts % 60)
+    return f"{h:02d}:{m:02d}:{s:02d}"
+
+
+def _print_table(rows, columns=None):
+    """Print a list of dicts as an aligned text table.
+
+    If columns is provided, only show those columns and rename
+    timestamp_seconds to timestamp (HH:MM:SS format).
+    """
     if not rows:
         print("(no rows)")
         return
+
+    if columns is not None:
+        display_rows = []
+        for r in rows:
+            dr = {}
+            for c in columns:
+                if c == "timestamp_seconds" and "timestamp_seconds" in r:
+                    dr["timestamp"] = _format_ts(r["timestamp_seconds"])
+                elif c == "start_timestamp" and "start_timestamp" in r:
+                    dr["start"] = _format_ts(r["start_timestamp"])
+                elif c == "end_timestamp" and "end_timestamp" in r:
+                    dr["end"] = _format_ts(r["end_timestamp"])
+                elif c == "confidence" and r.get("confidence") is None:
+                    continue  # skip None confidence
+                elif c == "probabilities_json":
+                    continue  # skip verbose JSON
+                elif c == "frame_indices":
+                    continue  # skip verbose frame list
+                elif c == "probabilities_json":
+                    continue
+                elif c == "source_video_path":
+                    dr["video"] = os.path.basename(r[c])
+                elif c == "start_timestamp_seconds":
+                    dr["start"] = _format_ts(r[c])
+                elif c == "end_timestamp_seconds":
+                    dr["end"] = _format_ts(r[c])
+                elif c == "timestamp_seconds":
+                    dr["timestamp"] = _format_ts(r[c])
+                else:
+                    key = c
+                    if key == "question_name":
+                        key = "question"
+                    elif key == "top_probability":
+                        key = "prob"
+                    elif key == "top_choice":
+                        key = "choice"
+                    dr[key] = r.get(c, "")
+            display_rows.append(dr)
+        rows = display_rows
+
     cols = list(rows[0].keys())
     widths = {c: max(len(str(c)), max(len(str(r.get(c, ""))) for r in rows)) for c in cols}
     print("  ".join(str(c).ljust(widths[c]) for c in cols))
@@ -2671,9 +2725,10 @@ def cmd_search(args):
         
         print(_json.dumps(output, indent=2, ensure_ascii=False))
     else:
-        # Default: ASCII table
+        # Default: ASCII table — concise, human-readable columns
         if rows:
-            _print_table(rows)
+            display_cols = ["run_id", "question_name", "top_choice", "top_probability", "timestamp_seconds", "frame_index"]
+            _print_table(rows, columns=display_cols)
         else:
             print("(no rows)")
     
@@ -2756,7 +2811,8 @@ def cmd_cache(args):
 
         # Format columns for per-run display
         print(f"{_sql_with_params(query, params)}\n", file=sys.stderr)
-        _print_table(rows)
+        display_cols = ["run_id", "video_path", "model", "cache_status", "created_at", "answer_count", "params_hash"]
+        _print_table(rows, columns=display_cols)
 
         cache_db.close()
         sys.exit(0)
@@ -3813,9 +3869,10 @@ def cmd_isearch(args):
         
         print(_json.dumps(output, indent=2, ensure_ascii=False))
     else:
-        # Default: ASCII table
+        # Default: ASCII table — concise, human-readable columns
         if rows:
-            _print_table(rows)
+            display_cols = ["run_id", "question_name", "top_choice", "top_probability", "timestamp_seconds", "frame_index"]
+            _print_table(rows, columns=display_cols)
         else:
             print("(no rows)")
 
