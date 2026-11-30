@@ -1507,7 +1507,8 @@ def _print_table(rows, columns=None):
                 elif c == "probabilities_json":
                     continue
                 elif c == "source_video_path":
-                    dr["video"] = os.path.basename(r[c])
+                    vp = r.get(c)
+                    dr["video"] = os.path.basename(vp) if vp else ""
                 elif c == "video_path":
                     dr["video"] = os.path.basename(r.get(c, ""))
                 elif c == "start_timestamp_seconds":
