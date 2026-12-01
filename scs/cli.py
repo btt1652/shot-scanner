@@ -1652,24 +1652,17 @@ def cmd_query(args):
 
             for frame_info in frames_sorted:
                 fi = frame_info.get("frame_index", 0)
-                # Use stored timestamp to seek accurately for VFR/WMV files
-                ts_db = frame_info.get("timestamp_seconds") or 0
-                cap.set(cv2.CAP_PROP_POS_MSEC, ts_db * 1000)
+                cap.set(cv2.CAP_PROP_POS_FRAMES, fi)
                 ret, frame = cap.read()
                 if not ret:
-                    # Fallback: try frame index seek
-                    cap.set(cv2.CAP_PROP_POS_FRAMES, fi)
-                    ret, frame = cap.read()
-                    if not ret:
-                        print(f"Warning: could not read frame {fi} from {video_path}", file=sys.stderr)
-                        continue
-                    ts = cap.get(cv2.CAP_PROP_POS_MSEC) / 1000.0
-                else:
-                    ts = cap.get(cv2.CAP_PROP_POS_MSEC) / 1000.0
+                    print(f"Warning: could not read frame {fi} from {video_path}", file=sys.stderr)
+                    continue
 
                 video_name = os.path.splitext(os.path.basename(video_path))[0]
                 q_name = frame_info.get("question_name", "frame")
                 choice = frame_info.get("top_choice", "unknown")
+                # Handle both individual frames (timestamp_seconds) and merged ranges (start_timestamp/end_timestamp)
+                ts = frame_info.get("timestamp_seconds") or frame_info.get("start_timestamp") or 0
                 ts_h = int(ts // 3600)
                 ts_m = int(ts % 3600 // 60)
                 ts_s = int(ts % 60)
@@ -2481,7 +2474,8 @@ def cmd_search(args):
                 video_name = os.path.splitext(os.path.basename(video_path))[0]
                 q_name = frame_info.get("question_name", "frame")
                 choice = frame_info.get("top_choice", "unknown")
-                ts = frame_info.get("timestamp_seconds") or 0
+                # Handle both individual frames (timestamp_seconds) and merged ranges (start_timestamp/end_timestamp)
+                ts = frame_info.get("timestamp_seconds") or frame_info.get("start_timestamp") or 0
                 ts_h = int(ts // 3600)
                 ts_m = int(ts % 3600 // 60)
                 ts_s = int(ts % 60)
