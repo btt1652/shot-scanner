@@ -1358,7 +1358,7 @@ def cmd_analyze(args):
                 small_bgr = _scaled_bgr(frame_bgr)
                 small_gray = cv2.cvtColor(small_bgr, cv2.COLOR_BGR2GRAY)
                 b64 = _b64_from_bgr(frame_bgr)
-                ts = cap.get(cv2.CAP_PROP_POS_MSEC) / 1000.0
+                ts = frame_index / fps
                 skip_frame = True
 
                 if batch_ref_gray is None:
@@ -2472,24 +2472,16 @@ def cmd_search(args):
                 fi = frame_info.get("frame_index") or (frame_info.get("frame_indices") or [None])[0]
                 if fi is None:
                     continue
-                # Use stored timestamp to seek accurately for VFR/WMV files
-                ts_db = frame_info.get("timestamp_seconds") or 0
-                cap.set(cv2.CAP_PROP_POS_MSEC, ts_db * 1000)
+                cap.set(cv2.CAP_PROP_POS_FRAMES, fi)
                 ret, frame = cap.read()
                 if not ret:
-                    # Fallback: try frame index seek
-                    cap.set(cv2.CAP_PROP_POS_FRAMES, fi)
-                    ret, frame = cap.read()
-                    if not ret:
-                        print(f"Warning: could not read frame {fi} from {video_path}", file=sys.stderr)
-                        continue
-                    ts = cap.get(cv2.CAP_PROP_POS_MSEC) / 1000.0
-                else:
-                    ts = cap.get(cv2.CAP_PROP_POS_MSEC) / 1000.0
+                    print(f"Warning: could not read frame {fi} from {video_path}", file=sys.stderr)
+                    continue
 
                 video_name = os.path.splitext(os.path.basename(video_path))[0]
                 q_name = frame_info.get("question_name", "frame")
                 choice = frame_info.get("top_choice", "unknown")
+                ts = frame_info.get("timestamp_seconds") or 0
                 ts_h = int(ts // 3600)
                 ts_m = int(ts % 3600 // 60)
                 ts_s = int(ts % 60)
@@ -3833,23 +3825,15 @@ def cmd_isearch(args):
             frames_sorted = sorted(frames, key=lambda r: r.get("frame_index", 0))
             for frame_info in frames_sorted:
                 fi = frame_info.get("frame_index", 0)
-                # Use stored timestamp to seek accurately for VFR/WMV files
-                ts_db = frame_info.get("timestamp_seconds") or frame_info.get("start_timestamp") or 0
-                cap.set(cv2.CAP_PROP_POS_MSEC, ts_db * 1000)
+                cap.set(cv2.CAP_PROP_POS_FRAMES, fi)
                 ret, frame = cap.read()
                 if not ret:
-                    # Fallback: try frame index seek
-                    cap.set(cv2.CAP_PROP_POS_FRAMES, fi)
-                    ret, frame = cap.read()
-                    if not ret:
-                        continue
-                    ts = cap.get(cv2.CAP_PROP_POS_MSEC) / 1000.0
-                else:
-                    ts = cap.get(cv2.CAP_PROP_POS_MSEC) / 1000.0
+                    continue
 
                 video_name = os.path.splitext(os.path.basename(video_path))[0]
                 q_name = frame_info.get("question_name", "frame")
                 choice = frame_info.get("top_choice", "unknown")
+                ts = frame_info.get("timestamp_seconds") or frame_info.get("start_timestamp") or 0
                 ts_h = int(ts // 3600)
                 ts_m = int(ts % 3600 // 60)
                 ts_s = int(ts % 60)
