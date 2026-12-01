@@ -1652,20 +1652,24 @@ def cmd_query(args):
 
             for frame_info in frames_sorted:
                 fi = frame_info.get("frame_index", 0)
-                cap.set(cv2.CAP_PROP_POS_FRAMES, fi)
+                # Use stored timestamp to seek accurately for VFR/WMV files
+                ts_db = frame_info.get("timestamp_seconds") or frame_info.get("start_timestamp") or 0
+                cap.set(cv2.CAP_PROP_POS_MSEC, ts_db * 1000)
                 ret, frame = cap.read()
                 if not ret:
-                    print(f"Warning: could not read frame {fi} from {video_path}", file=sys.stderr)
-                    continue
+                    # Fallback: try frame index seek
+                    cap.set(cv2.CAP_PROP_POS_FRAMES, fi)
+                    ret, frame = cap.read()
+                    if not ret:
+                        print(f"Warning: could not read frame {fi} from {video_path}", file=sys.stderr)
+                        continue
 
                 video_name = os.path.splitext(os.path.basename(video_path))[0]
                 q_name = frame_info.get("question_name", "frame")
                 choice = frame_info.get("top_choice", "unknown")
-                # Handle both individual frames (timestamp_seconds) and merged ranges (start_timestamp/end_timestamp)
-                ts = frame_info.get("timestamp_seconds") or frame_info.get("start_timestamp") or 0
-                ts_h = int(ts // 3600)
-                ts_m = int(ts % 3600 // 60)
-                ts_s = int(ts % 60)
+                ts_h = int(ts_db // 3600)
+                ts_m = int(ts_db % 3600 // 60)
+                ts_s = int(ts_db % 60)
                 ts_formatted = f"{ts_h:02d}:{ts_m:02d}:{ts_s:02d}"
                 fname = f"{video_name}_f{fi:06d}_{ts_formatted}_{q_name}_{choice}.{fmt}"
                 out_path = os.path.join(save_frame_dir, fname)
@@ -2465,20 +2469,24 @@ def cmd_search(args):
                 fi = frame_info.get("frame_index") or (frame_info.get("frame_indices") or [None])[0]
                 if fi is None:
                     continue
-                cap.set(cv2.CAP_PROP_POS_FRAMES, fi)
+                # Use stored timestamp to seek accurately for VFR/WMV files
+                ts_db = frame_info.get("timestamp_seconds") or frame_info.get("start_timestamp") or 0
+                cap.set(cv2.CAP_PROP_POS_MSEC, ts_db * 1000)
                 ret, frame = cap.read()
                 if not ret:
-                    print(f"Warning: could not read frame {fi} from {video_path}", file=sys.stderr)
-                    continue
+                    # Fallback: try frame index seek
+                    cap.set(cv2.CAP_PROP_POS_FRAMES, fi)
+                    ret, frame = cap.read()
+                    if not ret:
+                        print(f"Warning: could not read frame {fi} from {video_path}", file=sys.stderr)
+                        continue
 
                 video_name = os.path.splitext(os.path.basename(video_path))[0]
                 q_name = frame_info.get("question_name", "frame")
                 choice = frame_info.get("top_choice", "unknown")
-                # Handle both individual frames (timestamp_seconds) and merged ranges (start_timestamp/end_timestamp)
-                ts = frame_info.get("timestamp_seconds") or frame_info.get("start_timestamp") or 0
-                ts_h = int(ts // 3600)
-                ts_m = int(ts % 3600 // 60)
-                ts_s = int(ts % 60)
+                ts_h = int(ts_db // 3600)
+                ts_m = int(ts_db % 3600 // 60)
+                ts_s = int(ts_db % 60)
                 ts_formatted = f"{ts_h:02d}:{ts_m:02d}:{ts_s:02d}"
                 fname = f"{video_name}_f{fi:06d}_{ts_formatted}_{q_name}_{choice}.jpg"
                 out_path = os.path.join(save_frame_dir, fname)
@@ -3819,18 +3827,23 @@ def cmd_isearch(args):
             frames_sorted = sorted(frames, key=lambda r: r.get("frame_index", 0))
             for frame_info in frames_sorted:
                 fi = frame_info.get("frame_index", 0)
-                cap.set(cv2.CAP_PROP_POS_FRAMES, fi)
+                # Use stored timestamp to seek accurately for VFR/WMV files
+                ts_db = frame_info.get("timestamp_seconds") or frame_info.get("start_timestamp") or 0
+                cap.set(cv2.CAP_PROP_POS_MSEC, ts_db * 1000)
                 ret, frame = cap.read()
                 if not ret:
-                    continue
+                    # Fallback: try frame index seek
+                    cap.set(cv2.CAP_PROP_POS_FRAMES, fi)
+                    ret, frame = cap.read()
+                    if not ret:
+                        continue
 
                 video_name = os.path.splitext(os.path.basename(video_path))[0]
                 q_name = frame_info.get("question_name", "frame")
                 choice = frame_info.get("top_choice", "unknown")
-                ts = frame_info.get("timestamp_seconds") or frame_info.get("start_timestamp") or 0
-                ts_h = int(ts // 3600)
-                ts_m = int(ts % 3600 // 60)
-                ts_s = int(ts % 60)
+                ts_h = int(ts_db // 3600)
+                ts_m = int(ts_db % 3600 // 60)
+                ts_s = int(ts_db % 60)
                 ts_formatted = f"{ts_h:02d}:{ts_m:02d}:{ts_s:02d}"
                 fname = f"{video_name}_f{fi:06d}_{ts_formatted}_{q_name}_{choice}.{fmt}"
                 out_path = os.path.join(args.save_frame, fname)
