@@ -76,7 +76,7 @@ timeout = 60
 [[questions]]
 name = "female_nudity"
 instructions = "Classify only the female actress's nudity level based on clothing type, body coverage, and visible exposed body areas. Consider both how much of her body is covered and the type of clothing she is wearing. Use visual evidence only"
-criteria = { "fully nude" = "The actress is completely naked and is not wearing clothing or underwear. Her body is entirely uncovered, although the entire body does not need to be visible in the frame if there is sufficient visual evidence to establish complete nudity", "partial nude" = "The actress is either wearing regular clothing that exposes intimate body parts or wearing minimal-coverage clothing that leaves most of her body exposed. This includes two cases: (1) Regular clothing that is opened, lowered, or adjusted to reveal breasts, nipples, buttocks, or genital areas, even if the rest of the outfit provides substantial coverage. (2) Minimal-coverage outfits such as bikinis, lingerie, bras, panties, or underwear, even when intimate body parts remain covered, if approximately 70% or more of the visible body surface is exposed skin. Use the overall amount of exposed skin and the type of clothing to make this classification. Do not count ordinary exposed areas such as the face, hands, or arms alone as sufficient coverage evidence", "no nudity" = "The actress is wearing regular everyday clothing, such as dresses, shirts, pants, skirts, or shorts. Clothing may expose ordinary body areas such as arms, legs, shoulders, cleavage, or stomach without qualifying as partial nudity" }
+criteria = { "fully_nude" = "The actress is completely naked and is not wearing clothing or underwear. Her body is entirely uncovered, although the entire body does not need to be visible in the frame if there is sufficient visual evidence to establish complete nudity", "partial_nude" = "The actress is either wearing regular clothing that exposes intimate body parts or wearing minimal-coverage clothing that leaves most of her body exposed. This includes two cases: (1) Regular clothing that is opened, lowered, or adjusted to reveal breasts, nipples, buttocks, or genital areas, even if the rest of the outfit provides substantial coverage. (2) Minimal-coverage outfits such as bikinis, lingerie, bras, panties, or underwear, even when intimate body parts remain covered, if approximately 70% or more of the visible body surface is exposed skin. Use the overall amount of exposed skin and the type of clothing to make this classification. Do not count ordinary exposed areas such as the face, hands, or arms alone as sufficient coverage evidence", "no_nudity" = "The actress is wearing regular everyday clothing, such as dresses, shirts, pants, skirts, or shorts. Clothing may expose ordinary body areas such as arms, legs, shoulders, cleavage, or stomach without qualifying as partial nudity" }
 
 [[questions]]
 name = "female_framing_direction"
@@ -86,12 +86,12 @@ criteria = { "front" = "The front of the actress's torso is facing the camera. H
 [[questions]]
 name = "female_framing"
 instructions = "Classify the camera framing based on which parts of the female actress's body are visible in the frame. Focus on the visible body area, not her pose or body orientation. Select the most specific matching category"
-criteria = { "head and torso" = "head and torso\": \"The actress's head and upper body are visible, including her shoulders, chest, waist, or abdomen", "lower body" = "The frame primarily shows the actress's lower body, such as her buttocks, hips, thighs, or legs, while her head and upper torso are outside the frame or not significantly visible", "full body" = "The frame shows the actress's head, torso, and legs together. Her entire body does not need to be visible, but substantial portions of all three areas must be within the frame" }
+criteria = { "head_and_torso" = "head and torso\": \"The actress's head and upper body are visible, including her shoulders, chest, waist, or abdomen", "lower_body" = "The frame primarily shows the actress's lower body, such as her buttocks, hips, thighs, or legs, while her head and upper torso are outside the frame or not significantly visible", "full_body" = "The frame shows the actress's head, torso, and legs together. Her entire body does not need to be visible, but substantial portions of all three areas must be within the frame" }
 
 [[questions]]
 name = "sexual_activity"
 instructions = "Classify the sexual activity visibly taking place in the frame. Focus on the action being performed, not the participants' body positions. Use only visible evidence and do not infer activity from poses or facial expressions alone"
-criteria = { "kissing" = "The actress is visibly kissing another person on the lips or tongue", "makeout" = "The actress is touching or being touched on intimate body areas or cuddle each other in a sexual context", "blowjob" = "The actress is visibly performing or receiving oral sexual activity, including a blowjob", "penetrative_sex" = "The actress is visibly engaging in vaginal or anal penetrative sexual activity", "masturbation" = "The actress is visibly stimulating her own genitals for sexual purposes" }
+criteria = { "kissing" = "The actress is visibly kissing another person on the lips or tongue", "blowjob" = "The actress is visibly performing or receiving oral sexual activity, including a blowjob", "handjob"="The actress is visibly using hand to please male's penis","penetrative_sex" = "The actress is visibly engaging in vaginal or anal penetrative sexual activity" }
 
 [[questions]]
 name = "sex_position"
@@ -101,7 +101,7 @@ criteria = { "missionary" = "The actress is lying on her back while her partner 
 [[questions]]
 name = "female_count"
 instructions = "How many female actress in the frame?"
-criteria = { "one" = "", "more than one" = "" }
+criteria = { "one" = "", "two_or_more" = "" }
 
 [[questions]]
 name = "female_pose"
