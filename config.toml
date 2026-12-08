@@ -91,7 +91,7 @@ criteria = { "head_and_torso" = "head and torso\": \"The actress's head and uppe
 [[questions]]
 name = "sexual_activity"
 instructions = "Classify the sexual activity visibly taking place in the frame. Focus on the action being performed, not the participants' body positions. Use only visible evidence and do not infer activity from poses or facial expressions alone"
-criteria = { "kissing" = "The actress is visibly kissing another person on the lips or tongue", "blowjob" = "The actress is visibly performing or receiving oral sexual activity, including a blowjob", "handjob"="The actress is visibly using hand to please male's penis","penetrative_sex" = "The actress is visibly engaging in vaginal or anal penetrative sexual activity" }
+criteria = { "kissing" = "The actress is visibly kissing another person on the lips or tongue", "blowjob" = "The actress is visibly performing or receiving oral sexual activity, including a blowjob", "handjob"="The actress is visibly using hand to please male's penis"}
 
 [[questions]]
 name = "sex_position"
