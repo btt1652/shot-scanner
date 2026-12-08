@@ -18,6 +18,7 @@ same_scene_threshold = 0.80
 recursive = false
 merge_threshold = 3         # >0 enables -mt (all-mode merging)
 stitch_min_duration = 3     # Minimum duration (seconds) for each stitched section, including isolated frames
+stitch_resolution = "1920x1080"  # Target resolution for stitched output (WxH). Use "source" to keep original resolution.
 
 # Retry settings for API requests (OpenRouter/Ollama)
 max_retries = 5             # Max retry attempts for transient errors (408, 429, 5xx, network)

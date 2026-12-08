@@ -2630,24 +2630,35 @@ def cmd_search(args):
                 reencoded_files = []
                 reencode_tmpdir = tempfile.mkdtemp(prefix="scs_stitch_reencode_")
                 try:
-                    # Probe the first clip to get target resolution and fps
-                    probe = subprocess.run([
-                        "ffprobe", "-v", "error",
-                        "-select_streams", "v:0",
-                        "-show_entries", "stream=width,height,r_frame_rate",
-                        "-of", "csv=p=0", all_clip_files[0],
-                    ], capture_output=True, text=True)
-                    parts = probe.stdout.strip().split(",")
-                    target_w = int(parts[0]) if len(parts) > 0 and parts[0].isdigit() else 1280
-                    target_h = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else 720
+                    # Get target resolution from config
+                    stitch_resolution = getattr(args, "stitch_resolution", None) or cfg.get("stitch_resolution", "1920x1080")
+                    if stitch_resolution and stitch_resolution != "source":
+                        res_parts = stitch_resolution.split("x")
+                        target_w = int(res_parts[0]) if len(res_parts) > 0 and res_parts[0].isdigit() else 1920
+                        target_h = int(res_parts[1]) if len(res_parts) > 1 and res_parts[1].isdigit() else 1080
+                    else:
+                        # Probe the first clip to get target resolution and fps
+                        probe = subprocess.run([
+                            "ffprobe", "-v", "error",
+                            "-select_streams", "v:0",
+                            "-show_entries", "stream=width,height,r_frame_rate",
+                            "-of", "csv=p=0", all_clip_files[0],
+                        ], capture_output=True, text=True)
+                        parts = probe.stdout.strip().split(",")
+                        target_w = int(parts[0]) if len(parts) > 0 and parts[0].isdigit() else 1280
+                        target_h = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else 720
                     target_fps = parts[2] if len(parts) > 2 and parts[2] else "30"
 
                     for i, clip in enumerate(all_clip_files):
                         reencoded = os.path.join(reencode_tmpdir, f"reenc_{i:04d}.mp4")
+                        if stitch_resolution and stitch_resolution != "source":
+                            vf = f"scale={target_w}:{target_h},fps={target_fps}"
+                        else:
+                            vf = f"fps={target_fps}"
                         subprocess.run([
                             "ffmpeg", "-y", "-loglevel", "warning",
                             "-i", clip,
-                            "-vf", f"scale={target_w}:{target_h},fps={target_fps}",
+                            "-vf", vf,
                             "-c:v", "libx264", "-preset", "fast", "-crf", "23",
                             "-pix_fmt", "yuv420p",
                             "-c:a", "aac", "-b:a", "192k",
@@ -4010,6 +4021,7 @@ def main():
     p_search.add_argument("--model", "-m", type=str, default=None, help="Filter results by decision model name (e.g., clef-flash:9b, d1:3b, perplexity/pplx-decider-v1.3)")
     p_search.add_argument("--run-id", "-ri", type=int, default=None, help="Filter results to a specific analysis run ID")
     p_search.add_argument("--stitch", "-st", nargs="?", const=True, default=None, metavar="PATH", help="Stitch all matched frames from all videos into a single output video. Default output: stitched.mp4. Default threshold is 1 second unless --merge-threshold/-mt is provided.")
+    p_search.add_argument("--stitch-resolution", type=str, default=None, metavar="WxH", help="Target resolution for stitched output (e.g. 1920x1080). Default from config.toml: stitch_resolution = 1920x1080. Use 'source' to keep original resolution.")
     p_search.add_argument("--stitch-grid", "-sg", nargs="?", const=True, default=None, metavar="PATH", help="Use search results to create a 2x2 grid video. Use --stitch-grid-output to specify output path.")
     p_search.add_argument("--stitch-grid-output", "-sg-o", type=str, default=None, metavar="PATH", help="Output path for --stitch-grid mode.")
     p_search.add_argument("--json", "-j", action="store_true", default=False, help="Output results as JSON array (for AI agents / programmatic use). Overrides table output on stdout. Merged ranges include start/end timestamps and frame lists.")
@@ -4030,6 +4042,7 @@ def main():
     p_isearch.add_argument("--model", "-m", type=str, default=None, help="Filter results by decision model name (e.g., clef-flash:9b, d1:3b, perplexity/pplx-decider-v1.3)")
     p_isearch.add_argument("--run-id", "-ri", type=int, default=None, help="Filter results to a specific analysis run ID")
     p_isearch.add_argument("--stitch", "-st", nargs="?", const=True, default=None, metavar="PATH", help="Stitch all matched frames from all videos into a single output video. Default output: stitched.mp4. Default threshold is 1 second unless --merge-threshold/-mt is provided.")
+    p_isearch.add_argument("--stitch-resolution", type=str, default=None, metavar="WxH", help="Target resolution for stitched output (e.g. 1920x1080). Default from config.toml: stitch_resolution = 1920x1080. Use 'source' to keep original resolution.")
     p_isearch.add_argument("--stitch-grid", "-sg", nargs="?", const=True, default=None, metavar="PATH", help="Use search results to create a 2x2 grid video.")
     p_isearch.add_argument("--stitch-grid-output", "-sg-o", type=str, default=None, metavar="PATH", help="Output path for --stitch-grid mode.")
     p_isearch.set_defaults(func=cmd_isearch)
