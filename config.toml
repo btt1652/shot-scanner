@@ -104,6 +104,11 @@ instructions = "How many female actress in the frame?"
 criteria = { "one" = "", "two_or_more" = "" }
 
 [[questions]]
+name = "male_count"
+instructions = "How many male actor in the frame?"
+criteria = { "one" = "", "two_or_more" = "" }
+
+[[questions]]
 name = "female_pose"
 instructions = "Classify the female actress's physical body position in the frame. Focus on her overall posture, including whether she is standing, sitting, kneeling, crouching, or lying down. For lying positions, distinguish between lying on her front, back, or side. Base the classification on her torso, hips, and legs rather than the direction of her face. Do not infer a position when the relevant body parts are not visible"
 criteria = { "standing" = "The actress is upright on her feet, with her body supported primarily by her legs", "sitting" = "The actress is sitting on a chair, bed, floor, or another surface, with her weight supported primarily by her buttocks", "lying_on_back" = "The actress is lying horizontally with her back against a supporting surface and her chest facing upward", "lying_on_stomach" = "The actress is lying horizontally on her stomach, with her front torso facing downward", "lying_on_side" = "The actress is lying horizontally on her left or right side", "on_all_fours" = "The actress is supporting her body with both hands and both knees, with her torso generally horizontal", "kneeling" = "The actress is supporting her body on one or both knees, whether upright or leaning forward" }
@@ -112,3 +117,30 @@ criteria = { "standing" = "The actress is upright on her feet, with her body sup
 name = "visible_semen"
 instructions = "Determine whether semen is visibly present in the scene. Use visual evidence only. Do not assume that a white or cloudy fluid is semen unless its appearance and context provide sufficient evidence"
 criteria = { "true" = "A visible fluid is reasonably identifiable as semen based on its appearance and scene context. This includes visible semen on the actress's body, clothing, or surrounding surfaces", "false" = "No visible semen is present" }
+
+[[questions]]
+name = "visible_penis"
+instructions = "Is a male penis visibly present in the video frame? If visible, classify its physical interaction or position relative to the female body. Select all applicable categories based strictly on visible evidence. Do not infer penetration or contact if it cannot be clearly seen"
+criteria = { "penis_with_female_mouth" = "The penis is visibly in contact with or near or inside the female's mouth", "penis_with_female_vagina"="The penis is visibly in contact with or inserted into the female's vaginal area", "penis_inside_female_hand"="The female is visibly holding or gripping the penis with her hand", "penis_on_boobs"="The penis is visibly touching, resting on, or positioned between the female's breasts" }
+
+
+[[questions]]
+name = "visible_breasts"
+instructions = "Are female breasts visibly present in the video frame? A visible nipple or areola is mandatory for a positive classification. Breast shape, contours, cleavage, or outlines alone do not count. If at least one nipple or areola is clearly visible, classify whether the female's recognizable head is also visible in the same frame"
+criteria = { "yes"="At least one nipple or areola is clearly visible","no"="No nipple or areola is clearly visible. This includes breasts fully or partially covered by clothing, underwear, bras, or other materials" }
+
+
+[[questions]]
+name = "visible_female_head"
+instructions = "Are female breasts visibly present in the video frame? A visible nipple or areola is mandatory for a positive classification. Breast shape, contours, cleavage, or outlines alone do not count. If at least one nipple or areola is clearly visible, classify whether the female's recognizable head is also visible in the same frame"
+criteria = { "yes"="A recognizable female head is visible, supported by identifiable features such as facial features, head shape, ears, or a clearly recognizable back or side of the head","no"="No part of a female's head is visible anywhere in the frame" }
+
+[[questions]]
+name = "visible_female_genitals"
+instructions = "Determine whether female external genital anatomy (vulva or vaginal opening) is clearly visible in the video frame. Require direct visual evidence of genital anatomy. Do not infer visibility from body contours, clothing outlines, shadows, or covered areas"
+criteria = { "yes"="Female external genital anatomy is clearly visible, with identifiable anatomical features","no"="Female external genital anatomy is not clearly visible. This includes areas covered by clothing, underwear, hands, objects, or other obstructions, as well as ambiguous shapes or outlines" }
+
+[[questions]]
+name = "visible_butt"
+instructions = "Determine whether the female's bare buttocks are visibly exposed in the video frame. The buttock area must show exposed bare skin, not be covered by underwear, pants, skirts, or other clothing. Clearly identifiable buttock anatomy must be visible. Do not count clothing outlines or body shapes through fabric"
+criteria = { "yes"="At least one bare buttock is clearly exposed and identifiable in the frame","no"="No clearly identifiable bare buttock is visible. This includes buttocks covered by underwear, clothing, objects, or otherwise obscured" }
